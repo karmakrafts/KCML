@@ -110,7 +110,7 @@ private class SyntaxIntegrationTestExtension(private val plugin: SyntaxIntegrati
         val builder = context.builder
         if (builder.tokenType == KtTokens.LPAR) {
             ++plugin.delegationCount
-            return context.parseKotlin()
+            return context.parse()
         }
         if (builder.tokenType != KtTokens.IDENTIFIER || builder.tokenText != "magic") return false
         val marker = builder.mark()

@@ -276,9 +276,9 @@ class SyntaxExtensionAdapterTest {
             override fun parse(context: ParsingContext, frontend: SyntaxFrontend): Boolean {
                 assertSame(builder, context.builder)
                 assertEquals(GrammarRule.MEMBER_DECLARATION, context.rule)
-                assertFalse(context.parseKotlin())
-                assertFalse(context.parseKotlin(GrammarRule.TYPE))
-                assertTrue(context.parseKotlin(GrammarRule.EXPRESSION))
+                assertFalse(context.parse())
+                assertFalse(context.parse(GrammarRule.TYPE))
+                assertTrue(context.parse(GrammarRule.EXPRESSION))
                 return true
             }
         }
@@ -304,7 +304,7 @@ class SyntaxExtensionAdapterTest {
             override fun parse(context: ParsingContext, frontend: SyntaxFrontend): Boolean {
                 assertEquals(GrammarRule("test.custom_construct"), context.rule)
                 assertEquals("plugin-0", frontend.pluginId)
-                return context.parseKotlin()
+                return context.parse()
             }
         }
 

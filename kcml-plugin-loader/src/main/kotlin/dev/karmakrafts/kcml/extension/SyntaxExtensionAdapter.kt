@@ -76,7 +76,7 @@ class SyntaxExtensionAdapter( // @formatter:off
             val context = object : ParsingContext {
                 override val builder: PsiBuilder = builder
                 override val rule: GrammarRule = rule
-                override fun parseKotlin(rule: GrammarRule): Boolean = parseKotlin(rule)
+                override fun parse(rule: GrammarRule): Boolean = parseKotlin(rule)
             }
             if (!extension.parse(context, frontends.getValue(pluginId))) {
                 marker.rollbackTo()

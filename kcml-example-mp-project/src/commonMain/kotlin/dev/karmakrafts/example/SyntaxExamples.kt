@@ -16,8 +16,11 @@
 
 package dev.karmakrafts.example
 
+modifier
+const val TEST: Int = magic
+
 // The example plugin lowers fn to fun and magic to the integer constant 42 before FIR.
 fn syntaxAnswer(): Int {
-    fn localAnswer(): Int = (0 + magic)
+    fn localAnswer (): Int = (TEST * magic)
     return localAnswer()
 }

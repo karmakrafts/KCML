@@ -19,7 +19,24 @@ package dev.karmakrafts.example
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+modifier private val modifiedTopLevel = 42
+
 class SyntaxExamplesTest {
+    private modifier var modifiedMember = 1
+
+    @Test
+    fun `Custom modifiers do not change property or variable behavior`() {
+        modifier val immutable = modifiedTopLevel
+        modifier var mutable = immutable
+        mutable++
+        modifiedMember = mutable
+        assertEquals(42, immutable)
+        assertEquals(43, modifiedMember)
+        val `modifier` = "modifier"
+        assertEquals("modifier", `modifier`)
+        assertEquals("modifier", modifier)
+    }
+
     @Test
     fun `Custom declarations and nested expressions are lowered to Kotlin`() {
         assertEquals(42, syntaxAnswer())

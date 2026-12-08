@@ -39,5 +39,5 @@ public interface ParsingContext {
      * @return whether the Kotlin parser consumed a construct, including error recovery.
      * @throws IllegalArgumentException if the host adapter does not support [rule].
      */
-    public fun parseKotlin(rule: GrammarRule = this.rule): Boolean
+    public fun parse(rule: GrammarRule = this.rule): Boolean
 }

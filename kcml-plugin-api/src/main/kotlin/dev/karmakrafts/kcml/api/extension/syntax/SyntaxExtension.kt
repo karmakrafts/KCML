@@ -50,6 +50,9 @@ public interface SyntaxExtension : Extension {
      * only parsing is customized. The returned lexer must preserve source offsets and support the
      * restart and state contract of [Lexer], including incremental lexing in an IDE.
      *
+     * Create new token types with [SyntaxTokens] so they receive unique IDs; never reuse hard-coded
+     * IDs such as `KtTokens.INVALID_Id`. Create each token once and reuse it.
+     *
      * @param delegate lexer supplied by the host or the preceding syntax extension.
      * @param frontend pre-FIR syntax context belonging to this extension's owning plugin.
      * @return a fresh lexer for this request; it must not be shared between files.
@@ -68,6 +71,9 @@ public interface SyntaxExtension : Extension {
      * construct is recognized, malformed or incomplete input should be claimed with builder error
      * nodes and bounded recovery rather than silently falling back to Kotlin's grammar. At end of
      * input, return `false` without changing the builder.
+     *
+     * [consumeKeyword] handles soft-keyword remapping. Use [parseWithPrefix] to attach a
+     * custom prefix, such as a modifier list, to a declaration parsed by Kotlin.
      *
      * @param context builder, grammar rule, and access to the host's Kotlin parser.
      * @param frontend pre-FIR syntax context belonging to this extension's owning plugin.
@@ -190,6 +196,9 @@ public interface SyntaxExtension : Extension {
      * compiler adapter retains source provenance through [KtFile.originalFile], but diagnostics
      * use lowered offsets; preserve offsets when source-aligned diagnostics are required. This
      * callback must not perform disk writes or depend on an IDE write action.
+     *
+     * [replaceSyntax] applies non-overlapping PSI source-range replacements while preserving
+     * virtual-file identity and source provenance.
      *
      * @param file parsed file, or the result of the preceding syntax extension's lowering.
      * @param frontend pre-FIR syntax context belonging to this extension's owning plugin.

@@ -23,36 +23,60 @@ import dev.karmakrafts.kcml.api.extension.syntax.GrammarRule
 import dev.karmakrafts.kcml.api.extension.syntax.Highlighting
 import dev.karmakrafts.kcml.api.extension.syntax.ParsingContext
 import dev.karmakrafts.kcml.api.extension.syntax.SyntaxExtension
+import dev.karmakrafts.kcml.api.extension.syntax.SyntaxTokens
+import dev.karmakrafts.kcml.api.extension.syntax.consumeKeyword
+import dev.karmakrafts.kcml.api.extension.syntax.parseWithPrefix
+import dev.karmakrafts.kcml.api.extension.syntax.replaceSyntax
 import dev.karmakrafts.kcml.api.frontend.SyntaxFrontend
 import dev.karmakrafts.kcml.api.target.IdeCompileTarget
 import dev.karmakrafts.kcml.api.target.OnlyOn
 import org.jetbrains.kotlin.KtNodeTypes
 import org.jetbrains.kotlin.com.intellij.lexer.DelegateLexer
 import org.jetbrains.kotlin.com.intellij.lexer.Lexer
-import org.jetbrains.kotlin.com.intellij.psi.PsiManager
-import org.jetbrains.kotlin.com.intellij.psi.SingleRootFileViewProvider
 import org.jetbrains.kotlin.com.intellij.psi.tree.IElementType
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
-import org.jetbrains.kotlin.idea.KotlinLanguage
+import org.jetbrains.kotlin.lexer.KtKeywordToken
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtConstantExpression
 import org.jetbrains.kotlin.psi.KtFile
+import org.jetbrains.kotlin.psi.KtModifierList
 import org.jetbrains.kotlin.psi.KtNamedFunction
 
 /**
  * Reserves `fn` as an alias for `fun` and `magic` as an integer expression with the value 42.
+ * Recognizes `modifier` as a no-op modifier on variables and properties.
  * Backtick-escaped identifiers remain ordinary Kotlin identifiers.
  */
 @OptIn(ExperimentalKcmlApi::class)
 @ExtensionId("syntax_example")
 internal class ExampleSyntaxExtension : AbstractExtension(), SyntaxExtension {
+    private companion object {
+        val MODIFIER_KEYWORD: KtKeywordToken = SyntaxTokens.softKeyword("modifier")
+    }
+
     override fun createLexer(delegate: Lexer, frontend: SyntaxFrontend): Lexer = object : DelegateLexer(delegate) {
         override fun getTokenType(): IElementType? =
-            if (delegate.tokenType == KtTokens.IDENTIFIER && delegate.tokenText == "fn") KtTokens.FUN_KEYWORD
+            if (delegate.tokenType == KtTokens.IDENTIFIER) when (delegate.tokenText) {
+                "fn" -> KtTokens.FUN_KEYWORD
+                "modifier" -> MODIFIER_KEYWORD
+                else -> delegate.tokenType
+            }
             else delegate.tokenType
     }
 
     override fun parse(context: ParsingContext, frontend: SyntaxFrontend): Boolean {
+        if (context.rule == GrammarRule.TOP_LEVEL_DECLARATION || context.rule == GrammarRule.MEMBER_DECLARATION ||
+            context.rule == GrammarRule.LOCAL_DECLARATION || context.rule == GrammarRule.STATEMENT
+        ) {
+            return context.parseWithPrefix(KtNodeTypes.MODIFIER_LIST) {
+                var hasModifier = false
+                while (true) {
+                    if (consumeKeyword(MODIFIER_KEYWORD)) hasModifier = true
+                    else if (KtTokens.MODIFIER_KEYWORDS_ARRAY.none { consumeKeyword(it) }) break
+                }
+                hasModifier && (tokenType == KtTokens.VAL_KEYWORD || tokenType == KtTokens.VAR_KEYWORD)
+            }
+        }
         if (context.rule != GrammarRule.EXPRESSION) return false
         val builder = context.builder
         if (builder.tokenType != KtTokens.IDENTIFIER || builder.tokenText != "magic") return false
@@ -71,6 +95,11 @@ internal class ExampleSyntaxExtension : AbstractExtension(), SyntaxExtension {
         for (constant in PsiTreeUtil.collectElementsOfType(file, KtConstantExpression::class.java)) {
             if (constant.text == "magic") add(Highlighting(constant.textRange, "KOTLIN_NUMBER"))
         }
+        for (keyword in PsiTreeUtil.collectElements(file) {
+            it.node.elementType == MODIFIER_KEYWORD && it.parent is KtModifierList
+        }) {
+            add(Highlighting(keyword.textRange, "KOTLIN_KEYWORD"))
+        }
     }
 
     override fun lower(file: KtFile, frontend: SyntaxFrontend): KtFile {
@@ -82,18 +111,12 @@ internal class ExampleSyntaxExtension : AbstractExtension(), SyntaxExtension {
             for (constant in PsiTreeUtil.collectElementsOfType(file, KtConstantExpression::class.java)) {
                 if (constant.text == "magic") add(constant.textRange to "42")
             }
+            for (keyword in PsiTreeUtil.collectElements(file) {
+                it.node.elementType == MODIFIER_KEYWORD && it.parent is KtModifierList
+            }) {
+                add(keyword.textRange to " ".repeat(keyword.textLength))
+            }
         }
-        if (replacements.isEmpty()) return file
-        var text = file.text
-        for ([range, replacement] in replacements.sortedByDescending { it.first.startOffset }) {
-            text = text.replaceRange(range.startOffset, range.endOffset, replacement)
-        }
-        // Preserve virtual-file identity for common-source grouping and incremental compilation.
-        val view = object : SingleRootFileViewProvider(PsiManager.getInstance(file.project), file.virtualFile, true) {
-            override fun getContents(): CharSequence = text
-        }
-        return (checkNotNull(view.getPsi(KotlinLanguage.INSTANCE)) as KtFile).also {
-            file.copyUserDataTo(it)
-        }
+        return file.replaceSyntax(replacements)
     }
 }
