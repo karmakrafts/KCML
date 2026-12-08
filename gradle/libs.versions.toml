@@ -6,7 +6,7 @@ kotlinBootstrap = "2.5.0-dev-9169" # https://github.com/JetBrains/kotlin/blob/v2
 kotlin = "2.5.0" # https://github.com/JetBrains/kotlin/releases
 androidGradle = "9.5.3" # https://developer.android.com/reference/tools/gradle-api
 
-kcml = "1.6.0"
+kcml = "1.6.1"
 iridium = "1.15.0" # https://github.com/karmakrafts/Iridium/tags
 kotlinx-serialization = "1.13.0" # https://github.com/Kotlin/kotlinx.serialization/releases
 dokka = "2.3.0" # https://github.com/Kotlin/dokka/releases"
@@ -19,13 +19,13 @@ kotlinGraphs = "0.6.1" # https://github.com/alexandrepiveteau/kotlin-graphs/rele
 annotations = "26.1.0" # https://github.com/JetBrains/java-annotations/releases
 
 intelliJPlatform = "2.20.1" # https://github.com/JetBrains/intellij-platform-gradle-plugin/releases
-intelliJVersion = "2026.3.0.1"
-intelliJKotlinToolchain = "263.7307.231" # https://plugins.jetbrains.com/plugin/31850-kotlin-toolchain/versions
-intelliJKotlinMultiplatform = "263.7307.353-IJ" # https://plugins.jetbrains.com/plugin/14936-kotlin-multiplatform/versions
-intelliJAndroid = "263.7307.353" # https://plugins.jetbrains.com/plugin/22989-android/versions
-intelliJAndroidDesignTools = "263.7307.112" # https://plugins.jetbrains.com/plugin/22990-android-design-tools/versions
-intelliJJetpackCompose = "263.7307.112" # https://plugins.jetbrains.com/plugin/18409-jetpack-compose/versions
-intelliJNativeDebugging = "263.7307.200" # https://plugins.jetbrains.com/plugin/12775-native-debugging-support/versions
+intelliJVersion = "2026.3.1"
+intelliJKotlinToolchain = "263.8311.100" # https://plugins.jetbrains.com/plugin/31850-kotlin-toolchain/versions
+intelliJKotlinMultiplatform = "263.8311.195-IJ" # https://plugins.jetbrains.com/plugin/14936-kotlin-multiplatform/versions
+intelliJAndroid = "263.8311.190" # https://plugins.jetbrains.com/plugin/22989-android/versions
+intelliJAndroidDesignTools = "263.8311.30" # https://plugins.jetbrains.com/plugin/22990-android-design-tools/versions
+intelliJJetpackCompose = "263.8311.30" # https://plugins.jetbrains.com/plugin/18409-jetpack-compose/versions
+intelliJNativeDebugging = "263.8311.190" # https://plugins.jetbrains.com/plugin/12775-native-debugging-support/versions
 
 [libraries]
 
