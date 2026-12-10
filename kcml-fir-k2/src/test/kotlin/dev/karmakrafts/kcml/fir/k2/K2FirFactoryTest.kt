@@ -16,17 +16,25 @@
 
 package dev.karmakrafts.kcml.fir.k2
 
+import dev.karmakrafts.kcml.api.fir.FirClassId
 import dev.karmakrafts.kcml.api.fir.FirClassKind
 import dev.karmakrafts.kcml.api.fir.FirDeclarationStatus
 import dev.karmakrafts.kcml.api.fir.FirModality
 import dev.karmakrafts.kcml.api.fir.FirParameter
 import dev.karmakrafts.kcml.api.fir.FirSymbol
 import dev.karmakrafts.kcml.api.fir.FirVisibility
+import dev.karmakrafts.kcml.api.fir.element.FirClassLikeType
+import dev.karmakrafts.kcml.api.fir.element.FirDefinitelyNotNullType
+import dev.karmakrafts.kcml.api.fir.element.FirFlexibleType
 import dev.karmakrafts.kcml.api.fir.element.FirType
+import dev.karmakrafts.kcml.api.fir.element.FirTypeParameterType
+import dev.karmakrafts.kcml.api.fir.element.FirTypeProjection
 import dev.karmakrafts.kcml.api.fir.element.FirTypeRef
 import dev.karmakrafts.kcml.fir.k2.element.asK2FirElement
 import dev.karmakrafts.kcml.fir.k2.element.asK2FirSymbol
 import dev.karmakrafts.kcml.fir.k2.element.asK2FirType
+import dev.karmakrafts.kcml.fir.k2.element.asKcmlFirSymbol
+import dev.karmakrafts.kcml.fir.k2.element.asKcmlFirType
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
@@ -43,8 +51,14 @@ import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.resolve.providers.FirSymbolProvider
 import org.jetbrains.kotlin.fir.resolve.providers.impl.FirEmptySymbolProvider
 import org.jetbrains.kotlin.fir.scopes.FirKotlinScopeProvider
+import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeClassLikeType
+import org.jetbrains.kotlin.fir.types.ConeDefinitelyNotNullType
+import org.jetbrains.kotlin.fir.types.ConeFlexibleType
+import org.jetbrains.kotlin.fir.types.ConeKotlinTypeProjectionIn
+import org.jetbrains.kotlin.fir.types.ConeKotlinTypeProjectionOut
 import org.jetbrains.kotlin.fir.types.ConeStarProjection
+import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
@@ -70,7 +84,48 @@ class K2FirFactoryTest {
     private object TestKey : GeneratedDeclarationKey()
 
     private val session = createSession()
-    private val factory = K2FirApi(object : FirDeclarationGenerationExtension(session) {}, TestKey).factory
+    private val api = K2FirApi(object : FirDeclarationGenerationExtension(session) {}, TestKey)
+    private val factory = api.factory
+
+    @Test
+    fun exposesAllPrimitiveTypesAndSpecializedArrays() {
+        val types = api.builtinTypes
+        val primitives = mapOf(
+            "Boolean" to (types.booleanType to types.booleanArrayType),
+            "Char" to (types.charType to types.charArrayType),
+            "Byte" to (types.byteType to types.byteArrayType),
+            "Short" to (types.shortType to types.shortArrayType),
+            "Int" to (types.intType to types.intArrayType),
+            "Long" to (types.longType to types.longArrayType),
+            "Float" to (types.floatType to types.floatArrayType),
+            "Double" to (types.doubleType to types.doubleArrayType),
+            "UByte" to (types.uByteType to types.uByteArrayType),
+            "UShort" to (types.uShortType to types.uShortArrayType),
+            "UInt" to (types.uIntType to types.uIntArrayType),
+            "ULong" to (types.uLongType to types.uLongArrayType)
+        )
+        for ((name, pair) in primitives) {
+            val (type, array) = pair
+            assertEquals(factory.createClassType("kotlin", name), type)
+            assertEquals(factory.createClassType("kotlin", "${name}Array"), array)
+            assertEquals(type, array.elementType())
+        }
+    }
+
+    @Test
+    fun exposesNullableAndStarProjectedBuiltinTypes() {
+        val types = api.builtinTypes
+        val star = FirTypeProjection.Star
+        assertEquals(types.anyType.nullable(), types.nullableAnyType)
+        assertEquals(types.nothingType.nullable(), types.nullableNothingType)
+        assertEquals(listOf(star), types.arrayType.typeArguments)
+        assertEquals(types.nullableAnyType, types.arrayType.elementType())
+        assertEquals(types.stringType.array(), types.arrayType.withTypeArguments(listOf(types.stringType)))
+        assertEquals(
+            factory.createClassType("kotlin.collections", "Map.Entry", typeArguments = listOf(star, star)),
+            types.mapEntryType
+        )
+    }
 
     @Test
     fun buildsTopLevelDeclarationsWithPluginOrigin() {
@@ -128,6 +183,104 @@ class K2FirFactoryTest {
         assertTrue(entry.isMarkedNullable)
         assertEquals(ClassId(FqName("kotlin.collections"), FqName("Map.Entry"), false), nativeType.lookupTag.classId)
         assertEquals(listOf(text.asK2FirType(), ConeStarProjection), nativeType.typeArguments.toList())
+        val classLike = assertIs<FirClassLikeType>(entry)
+        assertEquals(FirClassId("kotlin.collections", "Map.Entry"), classLike.classId)
+        assertEquals(listOf(text, FirTypeProjection.Star), entry.typeArguments)
+    }
+
+    @Test
+    fun roundTripsNestedProjectionsAndTypeParameterIdentity() {
+        val symbol = FirTypeParameterSymbol().asKcmlFirSymbol()
+        val parameter = factory.createTypeParameterType(symbol, nullable = true)
+        assertTrue(parameter.isMarkedNullable)
+        assertEquals(symbol, assertIs<FirTypeParameterType>(parameter).symbol)
+        assertIs<ConeTypeParameterType>(parameter.asK2FirType())
+
+        val inner = factory.createClassType("kotlin", "Array", typeArguments = listOf(FirTypeProjection.In(parameter)))
+        val arguments = listOf(FirTypeProjection.Out(inner), FirTypeProjection.Star)
+        val outer = factory.createClassType("kotlin.collections", "Map", typeArguments = arguments)
+        assertEquals(arguments, outer.typeArguments)
+        assertEquals(
+            listOf(ConeKotlinTypeProjectionOut(inner.asK2FirType()), ConeStarProjection),
+            outer.asK2FirType().typeArguments.toList()
+        )
+        assertEquals(ConeKotlinTypeProjectionIn(parameter.asK2FirType()), inner.asK2FirType().typeArguments.single())
+        assertFailsWith<IllegalArgumentException> {
+            factory.createTypeParameterType(factory.createTopLevelClass("sample", "NotATypeParameter").symbol)
+        }
+    }
+
+    @Test
+    fun changesOuterNullabilityWithoutChangingTypeArguments() {
+        val parameter = factory.createTypeParameterType(FirTypeParameterSymbol().asKcmlFirSymbol(), nullable = true)
+        val arguments = listOf(FirTypeProjection.Star, FirTypeProjection.Out(parameter))
+        val map = factory.createClassType("kotlin.collections", "Map", typeArguments = arguments)
+        val nullableMap = map.nullable()
+        assertTrue(nullableMap.isMarkedNullable)
+        assertEquals(arguments, nullableMap.typeArguments)
+        assertEquals(nullableMap, nullableMap.nullable())
+        assertEquals(map, nullableMap.nonnull())
+        val nonnullParameter = assertIs<FirTypeParameterType>(parameter.nonnull())
+        assertFalse(nonnullParameter.isMarkedNullable)
+        assertEquals(parameter.symbol, nonnullParameter.symbol)
+        assertEquals(parameter, nonnullParameter.nullable())
+    }
+
+    @Test
+    fun createsAndInspectsGenericAndSpecializedArrays() {
+        val nullableInt = factory.createClassType("kotlin", "Int", nullable = true)
+        val array = nullableInt.arrayType()
+        assertTrue(array.isArray)
+        assertEquals(FirClassId("kotlin", "Array"), assertIs<FirClassLikeType>(array).classId)
+        assertFalse(array.isMarkedNullable)
+        assertEquals(nullableInt, array.elementType())
+        val nullableArray = array.nullable()
+        assertSame(nullableArray, nullableArray.arrayType())
+        assertEquals(nullableArray, nullableArray.array().elementType())
+
+        val starred = array.starProjected()
+        assertTrue(starred.isStarProjected)
+        assertSame(starred, starred.starProjected())
+        assertEquals(factory.createClassType("kotlin", "Any", nullable = true), starred.elementType())
+        val projected = starred.withTypeArguments(listOf(FirTypeProjection.Out(nullableInt)))
+        assertEquals(nullableInt, projected.elementType())
+        assertEquals(listOf(FirTypeProjection.Out(nullableInt)), projected.typeArguments)
+        assertFailsWith<IllegalArgumentException> { array.withTypeArguments(emptyList()) }
+
+        for ((arrayName, elementName) in listOf("IntArray" to "Int", "UIntArray" to "UInt")) {
+            val specialized = factory.createClassType("kotlin", arrayName, nullable = true)
+            assertTrue(specialized.isArray)
+            assertSame(specialized, specialized.arrayType())
+            assertEquals(factory.createClassType("kotlin", elementName), specialized.elementType())
+        }
+        assertFalse(nullableInt.isArray)
+        assertNull(nullableInt.elementType())
+    }
+
+    @Test
+    fun preservesPlatformBoundsAndDefinitelyNonNullTypes() {
+        val text = factory.createClassType("kotlin", "String")
+        val nullableText = factory.createClassType("kotlin", "String", nullable = true)
+        val platform = ConeFlexibleType(
+            assertIs<ConeClassLikeType>(text.asK2FirType()),
+            assertIs<ConeClassLikeType>(nullableText.asK2FirType()),
+            isTrivial = false
+        )
+        val flexible = assertIs<FirFlexibleType>(platform.asKcmlFirType())
+        assertEquals(text, flexible.lowerBound)
+        assertEquals(nullableText, flexible.upperBound)
+        assertSame(platform, flexible.asK2FirType())
+        assertEquals(text, flexible.nonnull())
+        assertEquals(nullableText, flexible.nullable())
+
+        val parameter = factory.createTypeParameterType(FirTypeParameterSymbol().asKcmlFirSymbol())
+        val nonNull = ConeDefinitelyNotNullType(assertIs<ConeTypeParameterType>(parameter.asK2FirType()))
+        val wrapped = assertIs<FirDefinitelyNotNullType>(nonNull.asKcmlFirType())
+        assertEquals(parameter, wrapped.original)
+        assertFalse(wrapped.isMarkedNullable)
+        assertSame(nonNull, wrapped.asK2FirType())
+        assertEquals(parameter.nullable(), wrapped.nullable())
+        assertEquals(wrapped, wrapped.nonnull())
     }
 
     @Test
@@ -209,8 +362,17 @@ class K2FirFactoryTest {
         assertFailsWith<IllegalArgumentException> { factory.createConstructor(object : FirSymbol {}) }
         val foreignType = object : FirType {
             override val isMarkedNullable: Boolean = false
+            override val isArray: Boolean = false
+            override fun nullable(): FirType = error("Not supported")
+            override fun nonnull(): FirType = this
+            override fun array(): FirType = error("Not supported")
+            override fun elementType(): FirType? = null
+            override fun withTypeArguments(arguments: List<FirTypeProjection>): FirType = error("Not supported")
         }
         assertFailsWith<IllegalArgumentException> { factory.createTopLevelFunction("sample", "test", foreignType) }
+        assertFailsWith<IllegalArgumentException> {
+            factory.createClassType("kotlin", "Array", typeArguments = listOf(FirTypeProjection.Out(foreignType)))
+        }
         val validType = factory.createClassType("kotlin", "String")
         val notAClass = factory.createTopLevelFunction("sample", "test", validType).symbol
         assertFailsWith<IllegalArgumentException> { factory.createConstructor(notAClass) }

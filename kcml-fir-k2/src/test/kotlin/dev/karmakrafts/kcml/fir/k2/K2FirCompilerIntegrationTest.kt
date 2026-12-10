@@ -19,7 +19,10 @@ package dev.karmakrafts.kcml.fir.k2
 import dev.karmakrafts.kcml.api.fir.FirCallableId
 import dev.karmakrafts.kcml.api.fir.FirClassId
 import dev.karmakrafts.kcml.api.fir.FirParameter
+import dev.karmakrafts.kcml.api.fir.element.FirClass
+import dev.karmakrafts.kcml.api.fir.element.FirTypeProjection
 import dev.karmakrafts.kcml.fir.k2.element.asK2FirSymbol
+import dev.karmakrafts.kcml.fir.k2.element.asKcmlFirElement
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
@@ -33,6 +36,7 @@ import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
+import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
@@ -52,6 +56,7 @@ import java.util.jar.JarOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCompilerApi::class)
@@ -66,10 +71,10 @@ class K2FirCompilerIntegrationTest {
 
                     import fixture.generated.generatedExtension
 
-                    class Host
+                    class Host<T>
 
                     fun callExtension(): Int = "receiver".generatedExtension()
-                    fun readProperty(): String = Host().generatedValue
+                    fun readProperty(): Map<*, List<String?>> = Host<String>().generatedValue
                     fun constructNested(): Host.Nested = Host.Nested(seed = 42)
                 """.trimIndent()
             )
@@ -159,7 +164,9 @@ private class CompilerTestFirExtension(session: FirSession) : FirDeclarationGene
     private val propertyId = FirCallableId("fixture.consumer", "generatedValue", "Host")
     private val nestedName = "Nested"
     private val nestedId = FirClassId("fixture.consumer", "Host.Nested")
-    private val factory = K2FirApi(this, TestKey).factory
+    private val api = K2FirApi(this, TestKey)
+    private val factory = api.factory
+    private val builtinTypes = api.builtinTypes
 
     override fun hasPackage(packageFqName: FqName): Boolean = packageFqName.asString() == extensionId.packageName
 
@@ -173,8 +180,8 @@ private class CompilerTestFirExtension(session: FirSession) : FirDeclarationGene
         val function = factory.createTopLevelFunction(
             id.packageName,
             id.callableName,
-            factory.createClassType("kotlin", "Int"),
-            extensionReceiverType = factory.createClassType("kotlin", "String"),
+            builtinTypes.intType,
+            extensionReceiverType = builtinTypes.stringType,
             generateBodyStub = true
         )
         return listOf(function.symbol.asK2FirSymbol() as FirNamedFunctionSymbol)
@@ -187,14 +194,20 @@ private class CompilerTestFirExtension(session: FirSession) : FirDeclarationGene
             else -> emptySet()
         }
 
+    @OptIn(SymbolInternals::class)
     override fun generateProperties(
         callableId: CallableId, context: MemberGenerationContext?
     ): List<FirPropertySymbol> {
         val id = callableId.asKcmlFirCallableId()
         val input = context?.asKcmlFirMemberGenerationContext() ?: return emptyList()
         if (id != propertyId) return emptyList()
+        val parameter = assertIs<FirClass>(context.owner.fir.asKcmlFirElement()).typeParameters.single()
+        assertEquals("T", parameter.name)
+        val element = factory.createTypeParameterType(parameter.symbol, nullable = true)
+        val list = builtinTypes.listType.withTypeArguments(listOf(element))
+        val map = builtinTypes.mapType.withTypeArguments(listOf(FirTypeProjection.Star, list))
         val property = factory.createMemberProperty(
-            input.owner, id.callableName, factory.createClassType("kotlin", "String"), generateInitializerStub = true
+            input.owner, id.callableName, map, generateInitializerStub = true
         )
         return listOf(property.symbol.asK2FirSymbol() as FirPropertySymbol)
     }
@@ -221,7 +234,7 @@ private class CompilerTestFirExtension(session: FirSession) : FirDeclarationGene
         if (input.ownerId != nestedId) return emptyList()
         val constructor = factory.createConstructor(
             input.owner,
-            listOf(FirParameter("seed", factory.createClassType("kotlin", "Int"))),
+            listOf(FirParameter("seed", builtinTypes.intType)),
             isPrimary = true,
             delegateToNoArgSuperConstructor = true
         )

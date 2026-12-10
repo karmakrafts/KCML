@@ -16,6 +16,7 @@
 
 package dev.karmakrafts.kcml.fir.k2
 
+import dev.karmakrafts.kcml.api.fir.BuiltinFirTypes
 import dev.karmakrafts.kcml.api.fir.FirApi
 import dev.karmakrafts.kcml.api.fir.FirFactory
 import org.jetbrains.kotlin.GeneratedDeclarationKey
@@ -24,4 +25,5 @@ import org.jetbrains.kotlin.fir.extensions.FirExtension as KotlinFirExtension
 /** FIR provider scoped to the host [extension]'s session and its generated declaration [key]. */
 class K2FirApi(extension: KotlinFirExtension, key: GeneratedDeclarationKey) : FirApi {
     override val factory: FirFactory = K2FirFactory(extension, key)
+    override val builtinTypes: BuiltinFirTypes = K2BuiltinFirTypes()
 }

@@ -20,12 +20,19 @@ import dev.karmakrafts.conventions.dokka.withJava
 import dev.karmakrafts.conventions.dokka.withKotlin
 import dev.karmakrafts.conventions.kotlin.defaultCompilerOptions
 import dev.karmakrafts.conventions.setProjectInfo
+import dev.karmakrafts.kcml.gradle.GenerateK2FirTree
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.dokka)
+    id("dev.karmakrafts.kcml.buildtooling")
     signing
     `maven-publish`
+}
+
+val generateK2FirTree = tasks.register<GenerateK2FirTree>("generateK2FirTree") {
+    description = "Generates the K2-backed KCML FIR node and type wrappers."
+    sources = layout.buildDirectory.dir("generated/sources/$name")
 }
 
 configureJava(rootProject.libs.versions.java)
@@ -42,6 +49,9 @@ java {
 
 kotlin {
     defaultCompilerOptions()
+    sourceSets.named("main") {
+        kotlin.srcDir(generateK2FirTree.flatMap { it.sources })
+    }
 }
 
 dependencies {

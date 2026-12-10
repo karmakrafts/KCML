@@ -28,8 +28,12 @@ import dev.karmakrafts.kcml.api.fir.element.FirConstructor
 import dev.karmakrafts.kcml.api.fir.element.FirFunction
 import dev.karmakrafts.kcml.api.fir.element.FirProperty
 import dev.karmakrafts.kcml.api.fir.element.FirType
+import dev.karmakrafts.kcml.api.fir.element.FirTypeParameterType
+import dev.karmakrafts.kcml.api.fir.element.FirTypeProjection
+import dev.karmakrafts.kcml.fir.k2.element.K2FirTypeParameterType
 import dev.karmakrafts.kcml.fir.k2.element.asK2FirSymbol
 import dev.karmakrafts.kcml.fir.k2.element.asK2FirType
+import dev.karmakrafts.kcml.fir.k2.element.asK2FirTypeProjection
 import dev.karmakrafts.kcml.fir.k2.element.asKcmlFirElement
 import dev.karmakrafts.kcml.fir.k2.element.asKcmlFirType
 import org.jetbrains.kotlin.GeneratedDeclarationKey
@@ -50,9 +54,9 @@ import org.jetbrains.kotlin.fir.plugin.createNestedClass
 import org.jetbrains.kotlin.fir.plugin.createTopLevelClass
 import org.jetbrains.kotlin.fir.plugin.createTopLevelFunction
 import org.jetbrains.kotlin.fir.plugin.createTopLevelProperty
+import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeClassLikeTypeImpl
-import org.jetbrains.kotlin.fir.types.ConeStarProjection
-import org.jetbrains.kotlin.fir.types.ConeTypeProjection
+import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
 import org.jetbrains.kotlin.fir.types.toLookupTag
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
@@ -62,16 +66,23 @@ import org.jetbrains.kotlin.fir.extensions.FirExtension as KotlinFirExtension
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol as KotlinFirClassSymbol
 
 @OptIn(ExperimentalTopLevelDeclarationsGenerationApi::class)
-internal class K2FirFactory(
-    private val extension: KotlinFirExtension, private val key: GeneratedDeclarationKey
-) : FirFactory {
+internal class K2FirFactory( // @formatter:off
+    private val extension: KotlinFirExtension,
+    private val key: GeneratedDeclarationKey
+) : FirFactory { // @formatter:on
     override fun createClassType(
-        packageName: String, relativeName: String, nullable: Boolean, typeArguments: List<FirType?>
+        packageName: String, relativeName: String, nullable: Boolean, typeArguments: List<FirTypeProjection?>
     ): FirType {
         val id = ClassId(qualifiedName(packageName, allowRoot = true), qualifiedName(relativeName), false)
-        val arguments =
-            Array<ConeTypeProjection>(typeArguments.size) { typeArguments[it]?.asK2FirType() ?: ConeStarProjection }
+        val arguments = typeArguments.map { (it ?: FirTypeProjection.Star).asK2FirTypeProjection() }.toTypedArray()
         return ConeClassLikeTypeImpl(id.toLookupTag(), arguments, nullable).asKcmlFirType()
+    }
+
+    override fun createTypeParameterType(symbol: FirSymbol, nullable: Boolean): FirTypeParameterType {
+        val parameter = requireNotNull(symbol.asK2FirSymbol() as? FirTypeParameterSymbol) {
+            "Expected a K2 FIR type parameter symbol"
+        }
+        return K2FirTypeParameterType(ConeTypeParameterType(parameter.toLookupTag(), nullable))
     }
 
     override fun createTopLevelClass(
