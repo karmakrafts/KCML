@@ -1,0 +1,30 @@
+/*
+ * Copyright 2026 Karma Krafts
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package dev.karmakrafts.kcml.api.fir
+
+/**
+ * Identifies a class-like declaration.
+ *
+ * @property packageName Dot-separated package name, or the empty string for the root package.
+ * @property relativeClassName Dot-separated class name relative to the package, such as `Outer.Inner`.
+ * @property isLocal Whether the compiler marks this identifier as local. Local identifiers need not be unique.
+ */
+public data class FirClassId( // @formatter:off
+    public val packageName: String,
+    public val relativeClassName: String,
+    public val isLocal: Boolean = false
+) // @formatter:on
