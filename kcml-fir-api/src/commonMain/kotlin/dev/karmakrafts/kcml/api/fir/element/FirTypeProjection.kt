@@ -16,14 +16,17 @@
 
 package dev.karmakrafts.kcml.api.fir.element
 
-/** A read-only view of a FIR node at its current resolve phase. */
-public interface FirElement {
-    /** Inclusive source offset, or `null` if the node has no source. */
-    public val sourceStartOffset: Int?
+/** A generic type argument. A bare [FirType] denotes an invariant argument. */
+public sealed interface FirTypeProjection {
+    /** An argument written as `*`, with no explicit type. */
+    public data object Star : FirTypeProjection
 
-    /** Exclusive source offset, or `null` if the node has no source. */
-    public val sourceEndOffset: Int?
+    /** A contravariant use-site projection. */
+    public data class In(public val type: FirType) : FirTypeProjection
 
-    /** Direct children in host visitor order. Reading them does not advance resolution. */
-    public val children: List<FirElement>
+    /** A covariant use-site projection. */
+    public data class Out(public val type: FirType) : FirTypeProjection
+
+    /** A projection that conflicts with the classifier's declared variance. */
+    public data class Conflicting(public val type: FirType) : FirTypeProjection
 }

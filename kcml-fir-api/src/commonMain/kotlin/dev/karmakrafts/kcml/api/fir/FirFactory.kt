@@ -21,6 +21,8 @@ import dev.karmakrafts.kcml.api.fir.element.FirConstructor
 import dev.karmakrafts.kcml.api.fir.element.FirFunction
 import dev.karmakrafts.kcml.api.fir.element.FirProperty
 import dev.karmakrafts.kcml.api.fir.element.FirType
+import dev.karmakrafts.kcml.api.fir.element.FirTypeParameterType
+import dev.karmakrafts.kcml.api.fir.element.FirTypeProjection
 
 /**
  * Creates FIR types and declarations for compiler extension callbacks. Use types and owner symbols from the
@@ -34,14 +36,18 @@ public interface FirFactory {
      * @param packageName Dot-separated package name, or the empty string for the root package.
      * @param relativeName Classifier name relative to the package, such as `Outer.Inner`.
      * @param nullable Whether to mark the type nullable.
-     * @param typeArguments One argument per type parameter, in order. Use `null` for a star projection.
+     * @param typeArguments One projection per type parameter, in order. A bare [FirType] is invariant.
+     * Use [FirTypeProjection.Star] for a star projection; `null` is also accepted for compatibility.
      */
     public fun createClassType(
         packageName: String,
         relativeName: String,
         nullable: Boolean = false,
-        typeArguments: List<FirType?> = emptyList()
+        typeArguments: List<FirTypeProjection?> = emptyList()
     ): FirType
+
+    /** Creates a reference to an existing type parameter, identified by its declaration [symbol]. */
+    public fun createTypeParameterType(symbol: FirSymbol, nullable: Boolean = false): FirTypeParameterType
 
     /** Creates a top-level classifier. Use an empty [packageName] for the root package. */
     public fun createTopLevelClass(

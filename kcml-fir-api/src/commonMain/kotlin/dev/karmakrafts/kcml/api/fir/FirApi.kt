@@ -30,6 +30,12 @@ public interface FirApi {
                 "FirApi has not been initialized"
             }.factory
 
+        /** The installed provider's built-in types. Throws [IllegalStateException] before initialization. */
+        override val builtinTypes: BuiltinFirTypes
+            get() = checkNotNull(instance.load()) {
+                "FirApi has not been initialized"
+            }.builtinTypes
+
         /**
          * Installs the host provider once.
          *
@@ -47,4 +53,7 @@ public interface FirApi {
 
     /** Factory bound to this provider's compilation context. */
     public val factory: FirFactory
+
+    /** Common Kotlin types for use in generated declarations. */
+    public val builtinTypes: BuiltinFirTypes
 }

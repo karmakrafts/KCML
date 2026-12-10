@@ -25,18 +25,23 @@ class FirApiTest {
     @Test
     fun companionKeepsTheFirstProvider() {
         val first = IllegalArgumentException("first provider")
+        val firstBuiltinTypes = IllegalArgumentException("first provider's built-in types")
         val provider = object : FirApi {
             override val factory: FirFactory get() = throw first
+            override val builtinTypes: BuiltinFirTypes get() = throw firstBuiltinTypes
         }
 
         assertFailsWith<IllegalStateException> { FirApi.factory }
+        assertFailsWith<IllegalStateException> { FirApi.builtinTypes }
         assertFailsWith<IllegalArgumentException> { FirApi.init(FirApi) }
         FirApi.init(provider)
         assertFailsWith<IllegalStateException> {
             FirApi.init(object : FirApi {
                 override val factory: FirFactory get() = error("replacement provider")
+                override val builtinTypes: BuiltinFirTypes get() = error("replacement provider")
             })
         }
         assertSame(first, assertFailsWith<IllegalArgumentException> { FirApi.factory })
+        assertSame(firstBuiltinTypes, assertFailsWith<IllegalArgumentException> { FirApi.builtinTypes })
     }
 }
