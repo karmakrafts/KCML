@@ -106,6 +106,11 @@ tasks {
         }
         outputs.upToDateWhen { false } // Always re-generate this file
     }
+    named("sourcesJar") {
+        dependsOn(createVersionFile)
+        dependsOn("kaptKotlin")
+        dependsOn(compileJava)
+    }
     processResources {
         dependsOn(createVersionFile, "kaptKotlin")
     }
