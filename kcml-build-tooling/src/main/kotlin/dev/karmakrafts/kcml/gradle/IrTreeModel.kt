@@ -56,7 +56,7 @@ internal class IrProperty(
     val type: TypeName,
     val getter: CodeBlock? = null,
     val setter: CodeBlock? = null,
-    val doc: String? = null
+    val doc: String
 )
 
 private fun api(name: String) = ClassName(irElementPackage, name)
@@ -65,9 +65,9 @@ private fun expressions(name: String) = ClassName("org.jetbrains.kotlin.ir.expre
 private fun member(name: String) = MemberName(k2IrElementPackage, name)
 private fun code(format: String, vararg args: Any) = CodeBlock.of(format, *args)
 private fun list(type: TypeName) = LIST.parameterizedBy(type)
-private fun read(name: String, type: TypeName, getter: String) = IrProperty(name, type, code(getter))
-private fun type(name: String) = IrProperty(
-    name, api("IrType"), code("delegate.%N.asKcmlIrType(builtIns)", name), code("delegate.%N = value.asK2IrType()", name)
+private fun read(name: String, type: TypeName, getter: String, doc: String) = IrProperty(name, type, code(getter), doc = doc)
+private fun type(name: String, doc: String) = IrProperty(
+    name, api("IrType"), code("delegate.%N.asKcmlIrType(builtIns)", name), code("delegate.%N = value.asK2IrType()", name), doc
 )
 
 private val irType = api("IrType")
@@ -80,13 +80,14 @@ private val patchParents = MemberName("org.jetbrains.kotlin.ir.util", "patchDecl
 // Parents precede their specializations; the first parent supplies the default transformer hook.
 internal val irNodes = listOf(
     IrNode("IrElement", "IrElement", "An IR tree node. Offsets are null when there is no corresponding source location.", properties = listOf(
-        IrProperty("startOffset", INT.copy(nullable = true)),
-        IrProperty("endOffset", INT.copy(nullable = true)),
-        IrProperty("children", list(api("IrElement")))
+        IrProperty("startOffset", INT.copy(nullable = true), doc = "The start offset of this node in the source, or null if unavailable."),
+        IrProperty("endOffset", INT.copy(nullable = true), doc = "The end offset of this node in the source, or null if unavailable."),
+        IrProperty("children", list(api("IrElement")), doc = "Immediate child nodes in traversal order, excluding the node itself.")
     )),
     IrNode("IrStatement", "IrStatement", "A node that can occur in a statement list.", "IrElement"),
     IrNode("IrDeclarationContainer", "declarations.IrDeclarationContainer", "A node that directly contains declarations.", "IrElement", properties = listOf(
-        read("declarations", list(api("IrDeclaration")), "delegate.asKcmlIrDeclarations(builtIns)")
+        read("declarations", list(api("IrDeclaration")), "delegate.asKcmlIrDeclarations(builtIns)",
+            "Declarations directly contained by this node, excluding declarations nested within its members.")
     )),
     IrNode("IrBody", "expressions.IrBody", "An executable body, whose immediate content is available through [IrElement.children].", "IrElement"),
     IrNode("IrBlockBody", "expressions.IrBlockBody", "An executable body containing a list of statements.", "IrBody", properties = listOf(
@@ -100,13 +101,16 @@ internal val irNodes = listOf(
     )),
     IrNode("IrExpressionBody", "expressions.IrExpressionBody", "An executable body containing a single expression.", "IrBody", properties = listOf(
         IrProperty("expression", expression, code("delegate.expression.asKcmlIrExpression(builtIns)"),
-            code("delegate.expression = value.requireK2IrElement<%T>()", expressions("IrExpression")))
+            code("delegate.expression = value.requireK2IrElement<%T>()", expressions("IrExpression")),
+            "The single expression that makes up this body.")
     )),
     IrNode("IrDeclaration", "declarations.IrDeclaration", "A declaration with stable symbol identity. [origin] is a host-defined label.", "IrStatement", properties = listOf(
-        IrProperty("name", STRING.copy(nullable = true), code("(delegate as? %T)?.name?.asString()", declarations("IrDeclarationWithName"))),
-        read("symbol", api("IrSymbol"), "delegate.symbol.asKcmlIrSymbol(builtIns)"),
-        read("parent", api("IrElement").copy(nullable = true), "delegate.readParentOrNull()?.asKcmlIrElement(builtIns)"),
-        read("origin", STRING, "delegate.origin.toString()")
+        IrProperty("name", STRING.copy(nullable = true), code("(delegate as? %T)?.name?.asString()", declarations("IrDeclarationWithName")),
+            doc = "The compiler-reported name, or null for declarations that do not have a name."),
+        read("symbol", api("IrSymbol"), "delegate.symbol.asKcmlIrSymbol(builtIns)", "The symbol that identifies this declaration."),
+        read("parent", api("IrElement").copy(nullable = true), "delegate.readParentOrNull()?.asKcmlIrElement(builtIns)",
+            "The enclosing IR node that owns this declaration, or null if its parent has not been set."),
+        read("origin", STRING, "delegate.origin.toString()", "A host-defined label describing the declaration's origin.")
     )),
     IrNode("IrTypeParametersContainer", "declarations.IrTypeParametersContainer", "A declaration that owns generic type parameters.", "IrDeclaration", properties = listOf(
         IrProperty("typeParameters", list(typeParameter), code("delegate.typeParameters.map { K2IrTypeParameter(it, builtIns) }"),
@@ -121,10 +125,14 @@ internal val irNodes = listOf(
         IrProperty("defaultType", irType, code("delegate.%M.asKcmlIrType(builtIns)", MemberName("org.jetbrains.kotlin.ir.types", "defaultType")),
             doc = "A type referring to this parameter, rather than to any of its bounds.")
     )),
-    IrNode("IrTypeAlias", "declarations.IrTypeAlias", "A type alias and its expanded type.", "IrTypeParametersContainer", properties = listOf(type("expandedType"))),
-    IrNode("IrExpression", "expressions.IrExpression", "A typed expression.", "IrStatement", properties = listOf(type("type"))),
+    IrNode("IrTypeAlias", "declarations.IrTypeAlias", "A type alias and its expanded type.", "IrTypeParametersContainer", properties = listOf(
+        type("expandedType", "The underlying expanded type, which may refer to the alias's type parameters.")
+    )),
+    IrNode("IrExpression", "expressions.IrExpression", "A typed expression.", "IrStatement", properties = listOf(
+        type("type", "The static type of the value produced by this expression.")
+    )),
     IrNode("IrMemberAccess", "expressions.IrMemberAccessExpression", "An access to a callable, including calls and callable references represented as member accesses.", "IrExpression", properties = listOf(
-        read("target", api("IrSymbol"), "delegate.symbol.asKcmlIrSymbol(builtIns)"),
+        read("target", api("IrSymbol"), "delegate.symbol.asKcmlIrSymbol(builtIns)", "The symbol of the callable this access refers to."),
         IrProperty("typeArguments", list(irType.copy(nullable = true)), code("delegate.typeArguments.map { it?.asKcmlIrType(builtIns) }"), code("""
             require(value.size == delegate.typeArguments.size) { %S }
             val arguments = value.map { it?.asK2IrType() }
@@ -139,49 +147,62 @@ internal val irNodes = listOf(
             val arguments = value.map { it?.requireK2IrElement<%T>() }
             arguments.forEachIndexed { index, argument -> delegate.arguments[index] = argument }
         """.trimIndent(), "The replacement must have the same number of argument slots", expressions("IrExpression")),
-            "Argument slots in parameter order. A replacement list must preserve the number of slots.")
+            "Argument slots in parameter order, including receivers and context arguments. Null denotes an unset slot. " +
+                "A replacement list must preserve the number of slots.")
     )),
     IrNode("IrConstant", "expressions.IrConst", "A Kotlin literal value, including null.", "IrExpression", properties = listOf(
-        read("value", ANY.copy(nullable = true), "delegate.value")
+        read("value", ANY.copy(nullable = true), "delegate.value", "The literal value represented by this node, including null for a null literal.")
     )),
     IrNode("IrClass", "declarations.IrClass", "A class-like declaration and its members.", "IrTypeParametersContainer", "IrDeclarationContainer", properties = listOf(
         IrProperty("defaultType", irType, code("delegate.%M.asKcmlIrType(builtIns)", MemberName("org.jetbrains.kotlin.ir.util", "defaultType")),
             doc = "The class type with its type parameters as arguments, including captured parameters where applicable."),
         IrProperty("superTypes", list(irType), code("delegate.superTypes.map { it.asKcmlIrType(builtIns) }"),
-            code("delegate.superTypes = value.map { it.asK2IrType() }"))
+            code("delegate.superTypes = value.map { it.asK2IrType() }"),
+            "Direct superclass and superinterface types, including their type arguments where applicable.")
     )),
     IrNode("IrField", "declarations.IrField", "A field and its optional initializer expression.", "IrDeclaration", properties = listOf(
-        type("type"),
+        type("type", "The declared type of the value stored in this field."),
         IrProperty("initializer", expressionOrNull, code("delegate.initializer?.expression?.asKcmlIrExpression(builtIns)"),
-            code("delegate.initializer = value?.asK2IrExpressionBody(delegate)"))
+            code("delegate.initializer = value?.asK2IrExpressionBody(delegate)"),
+            "The field's initializer expression, or null if none is present. Assigning null removes the initializer.")
     )),
     IrNode("IrFunction", "declarations.IrFunction", "A function or constructor. [parameters] includes receivers and context parameters.", "IrTypeParametersContainer", properties = listOf(
-        type("returnType"),
-        read("parameters", list(api("IrValueParameter")), "delegate.parameters.map { K2IrValueParameter(it, builtIns) }"),
+        type("returnType", "The callable's declared return type."),
+        read("parameters", list(api("IrValueParameter")), "delegate.parameters.map { K2IrValueParameter(it, builtIns) }",
+            "Value parameters in compiler order, including dispatch and extension receivers and context parameters when present."),
         IrProperty("body", api("IrBody").copy(nullable = true), code("delegate.body?.asKcmlIrBody(builtIns)"),
-            code("delegate.body = value?.requireK2IrElement<%T>()?.%M(delegate)", expressions("IrBody"), patchParents))
+            code("delegate.body = value?.requireK2IrElement<%T>()?.%M(delegate)", expressions("IrBody"), patchParents),
+            "The callable's executable body, or null if absent, as in an abstract function. Assigning null removes the body.")
     )),
     IrNode("IrProperty", "declarations.IrProperty", "A property with optional accessor and backing field declarations. Generic property parameters are available on its accessors.", "IrDeclaration", properties = listOf(
-        read("getter", api("IrFunction").copy(nullable = true), "delegate.getter?.let { K2IrFunction(it, builtIns) }"),
-        read("setter", api("IrFunction").copy(nullable = true), "delegate.setter?.let { K2IrFunction(it, builtIns) }"),
-        read("backingField", api("IrField").copy(nullable = true), "delegate.backingField?.let { K2IrField(it, builtIns) }")
+        read("getter", api("IrFunction").copy(nullable = true), "delegate.getter?.let { K2IrFunction(it, builtIns) }",
+            "The getter declaration, or null if no getter is present in the IR."),
+        read("setter", api("IrFunction").copy(nullable = true), "delegate.setter?.let { K2IrFunction(it, builtIns) }",
+            "The setter declaration, or null if no setter is present in the IR, as for a read-only property."),
+        read("backingField", api("IrField").copy(nullable = true), "delegate.backingField?.let { K2IrField(it, builtIns) }",
+            "The backing field declaration, or null if this property has no backing field.")
     )),
-    IrNode("IrValueDeclaration", "declarations.IrValueDeclaration", "A parameter or local value that can be read in its scope.", "IrDeclaration", properties = listOf(type("type"))),
+    IrNode("IrValueDeclaration", "declarations.IrValueDeclaration", "A parameter or local value that can be read in its scope.", "IrDeclaration", properties = listOf(
+        type("type", "The declared type of this parameter or local value.")
+    )),
     IrNode("IrValueParameter", "declarations.IrValueParameter", "A function parameter and its optional default expression.", "IrValueDeclaration", properties = listOf(
-        IrProperty("kind", ClassName(irApiPackage, "IrParameterKind"), code("delegate.%M()", member("asKcmlIrParameterKind"))),
+        IrProperty("kind", ClassName(irApiPackage, "IrParameterKind"), code("delegate.%M()", member("asKcmlIrParameterKind")),
+            doc = "The parameter's role: dispatch receiver, extension receiver, context parameter, or regular value parameter."),
         IrProperty("defaultValue", expressionOrNull, code("delegate.defaultValue?.expression?.asKcmlIrExpression(builtIns)"),
-            code("delegate.defaultValue = value?.asK2IrExpressionBody(delegate)"))
+            code("delegate.defaultValue = value?.asK2IrExpressionBody(delegate)"),
+            "The default argument expression stored on this parameter, or null if none is present. Assigning null removes it.")
     )),
     IrNode("IrFile", "declarations.IrFile", "An IR file with its compiler-reported path and Kotlin package.", "IrDeclarationContainer", properties = listOf(
-        read("path", STRING, "delegate.fileEntry.name"),
-        read("packageName", STRING, "delegate.packageFqName.asString()")
+        read("path", STRING, "delegate.fileEntry.name", "The source path reported by the compiler; it need not be absolute."),
+        read("packageName", STRING, "delegate.packageFqName.asString()", "The fully qualified Kotlin package name, or an empty string for the root package.")
     )),
     IrNode("IrModule", "declarations.IrModuleFragment", "The current compilation's IR module.", "IrElement", properties = listOf(
-        read("name", STRING, "delegate.name.asString()"),
-        read("files", list(api("IrFile")), "delegate.files.map { K2IrFile(it, builtIns) }")
+        read("name", STRING, "delegate.name.asString()", "The module name reported by the compiler."),
+        read("files", list(api("IrFile")), "delegate.files.map { K2IrFile(it, builtIns) }", "The IR files contained in this module.")
     )),
     IrNode("IrSymbol", null, "A reference by declaration identity; [owner] can be absent for an unbound symbol.", properties = listOf(
-        IrProperty("owner", api("IrDeclaration").copy(nullable = true))
+        IrProperty("owner", api("IrDeclaration").copy(nullable = true),
+            doc = "The declaration this symbol is bound to, or null if the symbol is unbound or has no declaration owner.")
     )),
     IrNode("IrType", null, "A Kotlin IR type. [isNullable] means this type accepts null.", properties = listOf(
         IrProperty("isNullable", BOOLEAN, doc = "Whether this type accepts null."),

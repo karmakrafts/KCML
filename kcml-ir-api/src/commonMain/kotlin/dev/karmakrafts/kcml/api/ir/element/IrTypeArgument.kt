@@ -16,16 +16,35 @@
 
 package dev.karmakrafts.kcml.api.ir.element
 
-/** Variance at a type parameter declaration or at a type argument use site. */
+/**
+ * Variance declared on a type parameter or specified at the use site of a type argument.
+ */
 public enum class IrVariance {
-    INVARIANT, IN, OUT
+    /** No variance modifier at the declaration or use site. */
+    INVARIANT,
+
+    /** Contravariance, denoted by `in`. */
+    IN,
+
+    /** Covariance, denoted by `out`. */
+    OUT
 }
 
-/** A direct argument of a parameterized type. */
+/**
+ * An argument in a single slot of a parameterized [IrType].
+ *
+ * An argument is either a [Star] projection or a [Projection] carrying an explicit type.
+ */
 public sealed interface IrTypeArgument {
-    /** A star projection (`*`), which has no explicit type. */
+    /** A star projection (`*`), which carries neither an explicit type nor a use-site variance value. */
     public data object Star : IrTypeArgument
 
-    /** An explicit [type] with its use-site [variance]. */
+    /**
+     * A type argument with an explicit type, optionally projected with `in` or `out`.
+     *
+     * @property type The type supplied for this argument slot.
+     * @property variance The use-site variance of this argument, not the declaration-site variance
+     * of the corresponding type parameter. Defaults to [IrVariance.INVARIANT].
+     */
     public data class Projection(val type: IrType, val variance: IrVariance = IrVariance.INVARIANT) : IrTypeArgument
 }

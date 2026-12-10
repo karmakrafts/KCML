@@ -16,8 +16,9 @@
 
 package dev.karmakrafts.kcml.ir.k2.element
 
-import dev.karmakrafts.kcml.ir.k2.asKcmlIrApi
+import dev.karmakrafts.kcml.api.ir.IrApi
 import dev.karmakrafts.kcml.ir.k2.compileIrFixture
+import dev.karmakrafts.kcml.ir.k2.withFixtureIrApi
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
@@ -56,7 +57,7 @@ internal fun withIr(source: String, verify: K2IrElementTestFixture.() -> Unit) {
 internal class K2IrElementTestFixture(val module: IrModuleFragment, val context: IrPluginContext) {
     val file get() = module.files.single()
     val builtIns get() = context.irBuiltIns
-    val factory = context.asKcmlIrApi().factory
+    val factory = IrApi.factory
 
     fun function(name: String): IrSimpleFunction =
         file.declarations.filterIsInstance<IrSimpleFunction>().single { it.name.asString() == name }
@@ -83,7 +84,9 @@ class K2IrElementTestRegistrar : CompilerPluginRegistrar() {
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
         IrGenerationExtension.registerExtension(object : IrGenerationExtension {
             override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-                checkNotNull(fixtureCheck.get()).invoke(K2IrElementTestFixture(moduleFragment, pluginContext))
+                withFixtureIrApi(pluginContext) {
+                    checkNotNull(fixtureCheck.get()).invoke(K2IrElementTestFixture(moduleFragment, pluginContext))
+                }
             }
         })
     }

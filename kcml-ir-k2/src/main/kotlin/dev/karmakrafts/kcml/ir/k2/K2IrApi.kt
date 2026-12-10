@@ -28,7 +28,10 @@ internal class K2IrApi(context: IrPluginContext) : IrApi {
     override val factory: IrFactory = K2IrFactory(context)
 }
 
-/** Creates a KCML IR API bound to this K2 extension callback's compiler context. */
+/**
+ * Creates a scoped KCML IR API bound to this K2 extension callback's compiler context.
+ * This does not install or replace the provider behind the [IrApi] companion.
+ */
 fun IrPluginContext.asKcmlIrApi(): IrApi = K2IrApi(this)
 
 /** Wraps the module passed to a K2 IR generation extension, without copying its tree. */

@@ -77,7 +77,7 @@ abstract class GenerateIrTreeInterfaces : GenerateIrSources() {
         node.properties.forEach { property ->
             type.addProperty(PropertySpec.builder(property.name, property.type, KModifier.PUBLIC)
                 .mutable(property.setter != null)
-                .apply { property.doc?.let { addKdoc("%L", it) } }
+                .addKdoc("%L", property.doc)
                 .build())
         }
         type.addFunctions(node.functions)
@@ -95,14 +95,17 @@ abstract class GenerateIrTransformerInterfaces : GenerateIrSources() {
         val reducer = TypeSpec.interfaceBuilder("IrReducer").addModifiers(KModifier.PUBLIC)
             .addTypeVariable(result)
             .addKdoc("""
-                Typed hooks for collecting values from IR. Each hook defaults to its primary parent hook.
+                Typed hooks for collecting values from IR. Each specialized hook defaults to its primary parent hook.
                 Implement [visitElement] for the default value of a node and [aggregate] to combine values.
+
+                @param T The type of each node's result and of the accumulated result.
             """.trimIndent())
             .addFunction(FunSpec.builder("aggregate").addModifiers(KModifier.PUBLIC, KModifier.ABSTRACT)
                 .addKdoc("Combines the accumulated [left] value with the next node's [right] value.")
                 .addParameter("left", result).addParameter("right", result).returns(result).build())
             .addFunction(FunSpec.builder("reduce").addModifiers(KModifier.PUBLIC)
-                .addKdoc("Reduces [root] and its descendants in pre-order, starting with the root's value.")
+                .addKdoc("Reduces [root] and its descendants in depth-first pre-order, starting with the root's value.\n" +
+                    "If [root] has no children, returns its value without calling [aggregate].")
                 .addParameter("root", root.apiType).returns(result)
                 .addStatement("return root.%M().fold(visit(root)) { value, element -> aggregate(value, visit(element)) }", descendants)
                 .build())
@@ -116,15 +119,17 @@ abstract class GenerateIrTransformerInterfaces : GenerateIrSources() {
             .addSuperinterface(ClassName(irApiPackage, "IrReducer").parameterizedBy(UNIT))
             .addKdoc("Visits IR nodes without accumulating a result. Use [IrReducer.reduce] to visit a whole subtree.")
             .addFunction(FunSpec.builder("visitElement").addModifiers(KModifier.OVERRIDE)
+                .addKdoc("Default hook for [element]. Does nothing unless overridden.")
                 .addParameter("element", root.apiType).addStatement("return Unit").build())
             .addFunction(FunSpec.builder("aggregate").addModifiers(KModifier.OVERRIDE)
+                .addKdoc("Discards the accumulated [left] and next node's [right] values; the visitor does not collect results.")
                 .addParameter("left", UNIT).addParameter("right", UNIT).addStatement("return Unit").build())
         return generatedFile(irApiPackage, "IrVisitor").addType(visitor.build()).build()
     }
 
     private fun dispatch(result: TypeName): FunSpec {
         val dispatch = FunSpec.builder("visit").addModifiers(KModifier.PUBLIC)
-            .addKdoc("Dispatches one node to its most specific hook without walking its children.")
+            .addKdoc("Returns the result of dispatching [element] to its most specific hook without walking its children.")
             .addParameter("element", root.apiType).returns(result)
             .beginControlFlow("return when (element)")
         tree.asReversed().filterNot { it == root }.forEach { node ->
@@ -138,8 +143,14 @@ abstract class GenerateIrTransformerInterfaces : GenerateIrSources() {
             .addParameter("element", node.apiType).returns(result)
             .apply {
                 val parent = node.parents.firstOrNull()?.let(nodesByName::getValue)
-                if (parent == null) addModifiers(KModifier.ABSTRACT)
-                else addStatement("return %N(element)", parent.visitName)
+                if (parent == null) {
+                    addKdoc("Returns the default result for [element]. [visit] calls this directly when no specialized hook matches;\n" +
+                        "specialized hooks can also delegate to it through their parent hooks.")
+                    addModifiers(KModifier.ABSTRACT)
+                } else {
+                    addKdoc("Returns the result for [element] as [%L]. By default, delegates to [%L].", node.name, parent.visitName)
+                    addStatement("return %N(element)", parent.visitName)
+                }
             }.build()
     }
 }

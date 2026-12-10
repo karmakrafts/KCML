@@ -16,7 +16,36 @@
 
 package dev.karmakrafts.kcml.api.ir
 
-/** Entry point for IR operations in the active compiler callback. */
+import kotlin.concurrent.atomics.AtomicReference
+
+/** Access to a host's intermediate representation (IR). Prefer a scoped instance in compiler callbacks. */
 public interface IrApi {
+    /** Global entry point backed by the host provider installed through [init]. */
+    public companion object : IrApi {
+        private val instance: AtomicReference<IrApi?> = AtomicReference(null)
+
+        /** The installed provider's factory. Throws [IllegalStateException] before initialization. */
+        override val factory: IrFactory
+            get() = checkNotNull(instance.load()) {
+                "IrApi has not been initialized"
+            }.factory
+
+        /**
+         * Installs the host provider once. A host serving multiple compilations must ensure that
+         * the provider supplies the factory for the active compilation.
+         *
+         * @throws IllegalArgumentException if [impl] is this companion object.
+         * @throws IllegalStateException if a provider is already installed.
+         */
+        @InternalIrApi
+        public fun init(impl: IrApi) {
+            require(impl !== this) { "IrApi cannot provide its own implementation" }
+            check(instance.compareAndSet(null, impl)) {
+                "IrApi has already been initialized"
+            }
+        }
+    }
+
+    /** Creates and modifies IR in the provider's compilation context. */
     public val factory: IrFactory
 }

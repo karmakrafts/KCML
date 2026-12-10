@@ -19,17 +19,29 @@ package dev.karmakrafts.kcml.api.ir
 /** Common Kotlin built-in types usable during IR generation. */
 public enum class IrBuiltinType {
     // @formatter:off
+    /** The non-null top type, `kotlin.Any`. */
     ANY,
+    /** The uninhabited bottom type, `kotlin.Nothing`. */
     NOTHING,
+    /** The single-valued type `kotlin.Unit`. */
     UNIT,
+    /** The logical value type `kotlin.Boolean`. */
     BOOLEAN,
+    /** The UTF-16 code unit type `kotlin.Char`. */
     CHAR,
+    /** The signed 8-bit integer type `kotlin.Byte`. */
     BYTE,
+    /** The signed 16-bit integer type `kotlin.Short`. */
     SHORT,
+    /** The signed 32-bit integer type `kotlin.Int`. */
     INT,
+    /** The signed 64-bit integer type `kotlin.Long`. */
     LONG,
+    /** The single-precision floating-point type `kotlin.Float`. */
     FLOAT,
+    /** The double-precision floating-point type `kotlin.Double`. */
     DOUBLE,
+    /** The text type `kotlin.String`. */
     STRING
     // @formatter:on
 }

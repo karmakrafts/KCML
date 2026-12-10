@@ -36,41 +36,61 @@ import dev.karmakrafts.kcml.api.ir.element.IrValueDeclaration
  * The caller is responsible for producing well-typed IR with visible, in-scope references.
  */
 public interface IrFactory {
+    /** Resolves [type] to its non-null Kotlin IR type in this compilation. */
     public fun builtinType(type: IrBuiltinType): IrType
 
-    /** Looks up a class using a dot-separated relative name, recording the lookup from [fromFile]. */
+    /**
+     * Looks up a class, recording the lookup from [fromFile]. Use an empty [packageName] for the root
+     * package and a dot-separated [relativeName] for a nested class. Returns null if no class is found.
+     */
     public fun findClass(fromFile: IrFile, packageName: String, relativeName: String): IrSymbol?
 
-    /** Looks up top-level functions, including overloads, recording the lookup from [fromFile]. */
+    /**
+     * Looks up top-level functions named [name], including overloads, recording the lookup from [fromFile].
+     * Use an empty [packageName] for the root package. Returns an empty list if no functions are found.
+     */
     public fun findTopLevelFunctions(fromFile: IrFile, packageName: String, name: String): List<IrSymbol>
 
-    /** Creates and attaches a private function. A class member receives a dispatch receiver. */
+    /**
+     * Attaches a private function with [name] and [returnType] to a file or class [owner].
+     * A class member receives a dispatch receiver before the supplied regular [parameters].
+     * Assign the function body separately if it is required.
+     */
     public fun createFunction(
         owner: IrDeclarationContainer, name: String, returnType: IrType, parameters: List<IrParameter> = emptyList()
     ): IrFunction
 
+    /** Creates a block body containing [statements] in execution order. */
     public fun createBlockBody(statements: List<IrStatement>): IrBody
 
+    /** Creates a body consisting of the single [expression]. */
     public fun createExpressionBody(expression: IrExpression): IrBody
 
-    /** Supports null, Boolean, Char, String and signed primitive numbers. */
+    /**
+     * Creates a constant for [value]. Supports null, Boolean, Char, String, Byte, Short, Int, Long, Float and Double.
+     *
+     * @throws IllegalArgumentException if [value] has an unsupported type.
+     */
     public fun createConstant(value: Any?): IrConstant
 
+    /** Creates an expression that reads the in-scope declaration [value]. */
     public fun createGetValue(value: IrValueDeclaration): IrExpression
 
-    /** Reads [field]. Omit the receiver for static fields. */
+    /** Reads [field]. Supply a [receiver] for instance fields and omit it for static fields. */
     public fun createGetField(field: IrField, receiver: IrExpression? = null): IrExpression
 
-    /** Writes [field]. Omit the receiver for static fields. */
+    /** Assigns [value] to [field]. Supply a [receiver] for instance fields and omit it for static fields. */
     public fun createSetField(field: IrField, value: IrExpression, receiver: IrExpression? = null): IrExpression
 
+    /** Creates a return of [value] from [target]. The return expression has type `Nothing`. */
     public fun createReturn(target: IrFunction, value: IrExpression): IrExpression
 
     /**
-     * Calls a function or constructs a class. Arguments follow [IrFunction.parameters] order (including receivers);
-     * null omits a defaulted regular argument or a vararg. Supply all type arguments and, when type
-     * substitution changes the return type, the substituted [resultType]. For a constructor, class type
-     * arguments precede constructor type arguments. This does not create `this` or `super` delegation.
+     * Calls a function or constructs a class using its bound [target] symbol. Supply [arguments] in
+     * [IrFunction.parameters] order, including receivers; use null for an omitted defaulted regular argument
+     * or vararg. Supply all [typeArguments], with class arguments before constructor arguments for a constructor.
+     * By default the call has the declared return type; supply [resultType] when type substitution changes it.
+     * This does not create `this` or `super` delegation.
      */
     public fun createCall(
         target: IrSymbol,
@@ -80,7 +100,8 @@ public interface IrFactory {
     ): IrCall
 
     /**
-     * Replaces expressions strictly below [root], in post-order. Replacements are not revisited.
+     * Applies [transform] to expressions strictly below [root], in post-order. Return the same expression to
+     * leave it in place. Replacement expressions are not revisited.
      * The caller must preserve the type, evaluation order and side effects where required.
      */
     public fun transformExpressions(root: IrElement, transform: (IrExpression) -> IrExpression)

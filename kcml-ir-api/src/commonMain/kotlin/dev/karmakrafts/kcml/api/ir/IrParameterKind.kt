@@ -18,5 +18,15 @@ package dev.karmakrafts.kcml.api.ir
 
 /** Parameter roles in call argument order. */
 public enum class IrParameterKind {
-    DISPATCH_RECEIVER, CONTEXT, EXTENSION_RECEIVER, REGULAR
+    /** The instance on which a member is invoked. */
+    DISPATCH_RECEIVER,
+
+    /** An argument supplied for a context parameter. */
+    CONTEXT,
+
+    /** The receiver supplied to an extension callable. */
+    EXTENSION_RECEIVER,
+
+    /** An ordinary value parameter, rather than a receiver or context parameter. */
+    REGULAR
 }

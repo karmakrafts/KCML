@@ -18,5 +18,10 @@ package dev.karmakrafts.kcml.api.ir
 
 import dev.karmakrafts.kcml.api.ir.element.IrType
 
-/** Name and type of a regular parameter on a generated function. */
+/**
+ * A regular parameter on a generated function.
+ *
+ * @property name The parameter's identifier, unique within the function's regular parameters.
+ * @property type The parameter's type in the compilation context of the function.
+ */
 public data class IrParameter(public val name: String, public val type: IrType)

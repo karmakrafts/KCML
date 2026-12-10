@@ -16,6 +16,7 @@
 
 package dev.karmakrafts.kcml.ir.k2
 
+import dev.karmakrafts.kcml.api.ir.IrApi
 import dev.karmakrafts.kcml.api.ir.IrBuiltinType
 import dev.karmakrafts.kcml.api.ir.IrFactory
 import dev.karmakrafts.kcml.api.ir.IrParameter
@@ -59,13 +60,13 @@ class K2IrTestRegistrar : CompilerPluginRegistrar() {
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
         IrGenerationExtension.registerExtension(object : IrGenerationExtension {
             override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-                rewrite(moduleFragment, pluginContext)
+                withFixtureIrApi(pluginContext) { rewrite(moduleFragment, pluginContext) }
             }
         })
     }
 
     private fun rewrite(module: IrModuleFragment, context: IrPluginContext) {
-        val factory = context.asKcmlIrApi().factory
+        val factory = IrApi.factory
         val wrapped = module.asKcmlIrModule(context.irBuiltIns)
         assertSame(module, wrapped.asK2IrElement())
         val file = wrapped.files.single()

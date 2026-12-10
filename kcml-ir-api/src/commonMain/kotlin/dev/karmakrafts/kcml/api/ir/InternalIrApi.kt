@@ -16,6 +16,7 @@
 
 package dev.karmakrafts.kcml.api.ir
 
+/** Marks IR APIs intended for host integration that may change or be removed without notice. */
 @RequiresOptIn("The IR API you are trying to use is internal and may change or be removed without notice.")
 @Retention(AnnotationRetention.BINARY)
 public annotation class InternalIrApi

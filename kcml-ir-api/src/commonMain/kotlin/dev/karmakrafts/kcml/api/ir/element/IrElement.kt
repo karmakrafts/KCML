@@ -16,7 +16,15 @@
 
 package dev.karmakrafts.kcml.api.ir.element
 
-/** Walks descendants in pre-order, excluding the receiver. */
+/**
+ * Walks the receiver's descendants in depth-first pre-order, excluding the receiver itself.
+ *
+ * Children are read lazily through [IrElement.children]. Each child is yielded before its
+ * descendants, and siblings are visited in the order given by their parent's child list.
+ * Each iteration starts a new traversal; the sequence is not a snapshot of the tree.
+ *
+ * @return A sequence that is empty if the receiver has no children.
+ */
 public fun IrElement.descendants(): Sequence<IrElement> = sequence {
     val stack = ArrayDeque<Iterator<IrElement>>()
     stack.addLast(children.iterator())

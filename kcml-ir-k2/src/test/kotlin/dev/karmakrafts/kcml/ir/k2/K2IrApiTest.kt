@@ -16,9 +16,11 @@
 
 package dev.karmakrafts.kcml.ir.k2
 
+import dev.karmakrafts.kcml.api.ir.IrApi
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 @OptIn(ExperimentalCompilerApi::class)
 class K2IrApiTest {
@@ -50,6 +52,7 @@ class K2IrApiTest {
                 fun innerType(value: Holder<String>.Entry<Int>) = Unit
             """.trimIndent(), K2IrTestRegistrar::class.java
         ) { loader ->
+            assertFailsWith<IllegalStateException> { IrApi.factory }
             val consumer = loader.loadClass("fixture.ConsumerKt")
             assertEquals(42, consumer.getMethod("generated").invoke(null))
             assertEquals(41, consumer.getMethod("rewritten").invoke(null))
