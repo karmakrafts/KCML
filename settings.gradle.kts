@@ -63,6 +63,7 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 include("kcml-psi-api")
 include("kcml-psi-k2")
 include("kcml-fir-api")
+include("kcml-fir-k2")
 
 include("kcml-hacks")
 include("kcml-plugin-api")
