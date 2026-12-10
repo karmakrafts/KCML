@@ -16,6 +16,7 @@
 
 package dev.karmakrafts.kcml.psi.k2
 
+import dev.karmakrafts.kcml.api.psi.BuiltinElementTypes
 import dev.karmakrafts.kcml.api.psi.PsiApi
 import dev.karmakrafts.kcml.api.psi.PsiFactory
 import org.jetbrains.kotlin.com.intellij.openapi.project.Project
@@ -26,6 +27,7 @@ import org.jetbrains.kotlin.com.intellij.openapi.project.Project
  */
 class K2PsiApi(project: Project) : PsiApi {
     override val factory: PsiFactory = K2PsiFactory(project)
+    override val builtinElementTypes: BuiltinElementTypes get() = K2BuiltinElementTypes
     override val supportsTreeEdits: Boolean = false
     override val supportsResolution: Boolean = false
 }

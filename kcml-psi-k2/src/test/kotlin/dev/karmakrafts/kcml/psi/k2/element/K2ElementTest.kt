@@ -31,7 +31,7 @@ class K2ElementTest : K2PsiTestFixture() {
     fun navigatesBetweenWrappedNodes() {
         val source = "val answer = 42"
         val file = api.factory.createFile("Example.kt", source)
-        val types = api.factory.kotlinTypes
+        val types = api.builtinElementTypes
         val declaration = file.children().single { it.type == types.property }
         val offset = source.indexOf("answer")
         val identifier = assertNotNull(file.findElementAt(offset))

@@ -32,7 +32,7 @@ class K2PsiNamedElementTest : K2PsiTestFixture() {
         assertEquals("answer", declaration.name)
         val identifier = assertNotNull(declaration.nameIdentifier)
         assertEquals("answer", identifier.text)
-        assertEquals(api.factory.kotlinTypes.identifier, identifier.type)
+        assertEquals(api.builtinElementTypes.identifier, identifier.type)
         assertEquals(declaration, identifier.parent)
     }
 

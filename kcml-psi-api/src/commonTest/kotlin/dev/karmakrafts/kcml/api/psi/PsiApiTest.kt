@@ -28,6 +28,7 @@ class PsiApiTest {
     @Test
     fun installsOneProviderWithoutReplacingItOnFailure() {
         assertFailsWith<IllegalStateException> { PsiApi.factory }
+        assertFailsWith<IllegalStateException> { PsiApi.builtinElementTypes }
         assertFailsWith<IllegalArgumentException> { PsiApi.init(PsiApi) }
 
         val initial = TestProvider()
@@ -40,10 +41,10 @@ class PsiApiTest {
     }
 
     private class TestProvider : PsiApi {
+        override val builtinElementTypes: BuiltinElementTypes get() = error("Not needed in this test")
         override val supportsTreeEdits: Boolean = true
         override val supportsResolution: Boolean = false
         override val factory: PsiFactory = object : PsiFactory {
-            override val kotlinTypes: BuiltinElementTypes get() = error("Not needed in this test")
             override fun createFile(name: String, text: String): Nothing = error("Not needed in this test")
             override fun createExpression(text: String): Nothing = error("Not needed in this test")
             override fun createDeclaration(text: String): Nothing = error("Not needed in this test")

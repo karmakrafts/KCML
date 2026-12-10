@@ -27,6 +27,9 @@ public interface PsiApi {
         override val factory: PsiFactory
             get() = checkNotNull(instance.load()) { ERR_NOT_INITIALIZED }.factory
 
+        override val builtinElementTypes: BuiltinElementTypes
+            get() = checkNotNull(instance.load()) { ERR_NOT_INITIALIZED }.builtinElementTypes
+
         override val supportsResolution: Boolean
             get() = checkNotNull(instance.load()) { ERR_NOT_INITIALIZED }.supportsResolution
 
@@ -45,6 +48,9 @@ public interface PsiApi {
 
     /** Creates PSI objects in this host's context. */
     public val factory: PsiFactory
+
+    /** The host's built-in Kotlin token and node types. */
+    public val builtinElementTypes: BuiltinElementTypes
 
     /** Whether this host supports resolution. */
     public val supportsResolution: Boolean

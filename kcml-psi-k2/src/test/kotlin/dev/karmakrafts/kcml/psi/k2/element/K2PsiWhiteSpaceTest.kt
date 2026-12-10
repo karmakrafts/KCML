@@ -27,7 +27,7 @@ class K2PsiWhiteSpaceTest : K2PsiTestFixture() {
     @Test
     fun preservesWhitespaceBetweenSiblings() {
         val file = api.factory.createFile("Example.kt", "val answer \t= 42")
-        val types = api.factory.kotlinTypes
+        val types = api.builtinElementTypes
         val identifier = assertNotNull(file.findElementAt(4))
         val whiteSpace = assertIs<K2PsiWhiteSpace>(identifier.nextSibling)
         assertEquals(types.whiteSpace, whiteSpace.type)

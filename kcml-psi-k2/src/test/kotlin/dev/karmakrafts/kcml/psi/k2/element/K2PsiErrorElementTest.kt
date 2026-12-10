@@ -30,7 +30,7 @@ class K2PsiErrorElementTest : K2PsiTestFixture() {
     fun preservesTheCompilerDiagnosticAtAnIncompleteExpression() {
         val source = "val invalid ="
         val file = api.factory.createFile("Malformed.kt", source)
-        val type = api.factory.kotlinTypes.errorElement
+        val type = api.builtinElementTypes.errorElement
         val error = assertIs<K2PsiErrorElement>(file.descendants().single { it.type == type })
         val native = assertIs<IjPsiErrorElement>(error.asK2PsiElement())
         assertTrue(error.errorDescription.isNotBlank())

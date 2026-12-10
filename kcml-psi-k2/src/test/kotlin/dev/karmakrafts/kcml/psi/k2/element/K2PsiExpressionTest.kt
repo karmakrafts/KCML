@@ -26,7 +26,7 @@ class K2PsiExpressionTest : K2PsiTestFixture() {
     @Test
     fun wrapsAnExpressionAndItsOperandExpressions() {
         val file = api.factory.createFile("Example.kt", "val answer = 40 + 2")
-        val types = api.factory.kotlinTypes
+        val types = api.builtinElementTypes
         val expression = assertIs<K2PsiExpression>(file.descendants().single { it.type == types.binaryExpression })
         val operands = expression.descendants().filter { it.type == types.integerConstant }.toList()
         assertEquals("40 + 2", expression.text)

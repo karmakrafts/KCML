@@ -36,7 +36,7 @@ class K2PsiFactoryTest : K2PsiTestFixture() {
         assertEquals("1 + 2", expression.text)
         assertEquals("val x = 1", api.factory.createDeclaration("val x = 1").text)
         assertIs<K2PsiLexer>(api.factory.createLexer())
-        assertSame(K2BuiltinElementTypes, api.factory.kotlinTypes)
+        assertSame(K2BuiltinElementTypes, api.builtinElementTypes)
     }
 
     @Test

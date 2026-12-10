@@ -32,7 +32,7 @@ class K2PsiReferenceTest : K2PsiTestFixture() {
         val source = "val answer = 42\nval copy = `answer`"
         val file = api.factory.createFile("Example.kt", source)
         val owner = checkNotNull(file.findElementAt(source.lastIndexOf('`') - 1))
-        val target = file.children().first { it.type == api.factory.kotlinTypes.property }
+        val target = file.children().first { it.type == api.builtinElementTypes.property }
         var resolved: IjPsiElement? = target.asK2PsiElement()
         val native = object : PsiReferenceBase<IjPsiElement>(owner.asK2PsiElement(), TextRange(1, 7)) {
             override fun resolve(): IjPsiElement? = resolved

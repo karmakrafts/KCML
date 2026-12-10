@@ -28,7 +28,7 @@ class K2PsiCommentTest : K2PsiTestFixture() {
     fun preservesCommentKindsAndUtf16Ranges() {
         val source = "// 😀\n/* block */\n/** Documentation. */\nval answer = 42"
         val file = api.factory.createFile("Example.kt", source)
-        val types = api.factory.kotlinTypes
+        val types = api.builtinElementTypes
         for ((type, text) in listOf(
             types.eolComment to "// 😀", types.blockComment to "/* block */", types.docComment to "/** Documentation. */"
         )) {

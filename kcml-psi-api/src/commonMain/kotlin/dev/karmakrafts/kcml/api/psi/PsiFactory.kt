@@ -23,9 +23,6 @@ import dev.karmakrafts.kcml.api.psi.element.PsiFile
 
 /** Creates source PSI in the host's language and context, without writing files to disk. */
 public interface PsiFactory {
-    /** The host's built-in Kotlin token and node types. */
-    public val kotlinTypes: BuiltinElementTypes
-
     /** Creates an in-memory file named [name] by parsing [text]. */
     public fun createFile(name: String, text: String): PsiFile
 

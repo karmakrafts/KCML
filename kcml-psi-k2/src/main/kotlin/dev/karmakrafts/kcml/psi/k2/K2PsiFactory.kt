@@ -16,7 +16,6 @@
 
 package dev.karmakrafts.kcml.psi.k2
 
-import dev.karmakrafts.kcml.api.psi.BuiltinElementTypes
 import dev.karmakrafts.kcml.api.psi.PsiFactory
 import dev.karmakrafts.kcml.api.psi.PsiLexer
 import dev.karmakrafts.kcml.api.psi.element.PsiDeclaration
@@ -40,7 +39,6 @@ import org.jetbrains.kotlin.psi.KtPsiFactory
 
 internal class K2PsiFactory(private val project: Project) : PsiFactory {
     private val delegate = KtPsiFactory(project)
-    override val kotlinTypes: BuiltinElementTypes get() = K2BuiltinElementTypes
 
     override fun createFile(name: String, text: String): PsiFile = delegate.createFile(name, text).asKcmlPsiFile()
 

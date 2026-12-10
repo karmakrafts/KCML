@@ -67,7 +67,7 @@ class K2PsiBuilderTest : K2PsiTestFixture() {
             KotlinParserDefinition(), KotlinLexer(), "`private` private val `val`"
         )
         val builder = native.asKcmlPsiBuilder()
-        val types = api.factory.kotlinTypes
+        val types = api.builtinElementTypes
         val privateKeyword = types.modifierKeywords.single { it.spelling == "private" }
         assertTrue(privateKeyword.isSoft)
         assertFalse(types.valKeyword.isSoft)

@@ -29,7 +29,7 @@ class K2PsiDeclarationTest : K2PsiTestFixture() {
     @Test
     fun preservesNamedAndUnnamedDeclarations() {
         val file = api.factory.createFile("Example.kt", "class Example { init {} }")
-        val types = api.factory.kotlinTypes
+        val types = api.builtinElementTypes
         val named = assertIs<PsiDeclaration>(file.descendants().single { it.type == types.classDeclaration })
         assertEquals("Example", assertIs<PsiNamedElement>(named).name)
 
