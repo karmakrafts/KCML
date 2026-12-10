@@ -19,6 +19,7 @@ import java.time.Duration
 rootProject.name = "kcml"
 
 pluginManagement {
+    includeBuild("kcml-build-tooling")
     includeBuild("kcml-gradle-plugin")
     repositories {
         google()
