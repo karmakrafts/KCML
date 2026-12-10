@@ -344,7 +344,7 @@ class SyntaxExtensionAdapterTest {
         }
         assertEquals(
             Boolean::class.javaPrimitiveType,
-            ParsingContext::class.java.getMethod("parseKotlin", GrammarRule::class.java).returnType
+            ParsingContext::class.java.getMethod("parse", GrammarRule::class.java).returnType
         )
         val factory = Completion::class.java.getMethod(
             "forElement", PsiNamedElement::class.java, String::class.java, String::class.java, String::class.java

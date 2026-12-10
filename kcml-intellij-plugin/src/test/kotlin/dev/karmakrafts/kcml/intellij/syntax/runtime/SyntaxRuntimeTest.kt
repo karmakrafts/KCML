@@ -157,7 +157,7 @@ class SyntaxFixtureExtension : AbstractExtension(), SyntaxExtension {
         if (builder.tokenText == "unwrap") {
             val marker = builder.mark()
             builder.advanceLexer()
-            check(context.parseKotlin())
+            check(context.parse())
             marker.drop()
             return true
         }

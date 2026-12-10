@@ -22,7 +22,8 @@ import kotlin.test.assertEquals
 class SyntaxExamplesTest {
     @Test
     fun `Custom declarations and nested expressions are lowered to Kotlin`() {
-        assertEquals(42, syntaxAnswer())
+        assertEquals(42, TEST)
+        assertEquals(42 * 42, syntaxAnswer())
         assertEquals(43, 1 + magic)
     }
 
