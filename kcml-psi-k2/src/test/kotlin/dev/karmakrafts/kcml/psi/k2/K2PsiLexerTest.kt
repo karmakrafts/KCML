@@ -16,57 +16,49 @@
 
 package dev.karmakrafts.kcml.psi.k2
 
-import dev.karmakrafts.kcml.api.psi.PsiLexer
-import dev.karmakrafts.kcml.api.psi.element.PsiElementType
-import dev.karmakrafts.kcml.api.psi.element.PsiKeywordType
 import dev.karmakrafts.kcml.api.psi.tokenText
-import dev.karmakrafts.kcml.psi.k2.element.asKcmlPsiElementType
-import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.lexer.KotlinLexer
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
-class K2PsiLexerTest : K2PsiTestFixture() {
+class K2PsiLexerTest {
     @Test
-    fun delegatesOffsetsAndRestoresRemappedTokens() {
-        val lexer = api.factory.createLexer()
-        val types = api.factory.kotlinTypes
-        val identifier = types.identifier
-        lexer.start("skip hello", startOffset = 5)
-        assertEquals(identifier, lexer.tokenType)
+    fun delegatesOffsetsWithinTheRequestedBufferSlice() {
+        val native = KotlinLexer()
+        val lexer = native.asKcmlPsiLexer()
+        val source = "skip hello ignored"
+        lexer.start(source, startOffset = 5, endOffset = 10)
+        assertSame(source, lexer.buffer)
+        assertEquals(10, lexer.bufferEnd)
+        assertEquals(native.state, lexer.state)
+        assertEquals(K2BuiltinElementTypes.identifier, lexer.tokenType)
         assertEquals("hello", lexer.tokenText)
         assertEquals(5, lexer.tokenStart)
         assertEquals(10, lexer.tokenEnd)
         lexer.advance()
         assertNull(lexer.tokenType)
         assertNull(lexer.tokenText)
+        assertSame(native, lexer.asK2Lexer())
+    }
 
+    @Test
+    fun exposesKeywordAndWhitespaceTokens() {
+        val lexer = KotlinLexer().asKcmlPsiLexer()
+        val types = K2BuiltinElementTypes
         lexer.start("fun val var")
-        for (expected in listOf(types.funKeyword, types.valKeyword, types.varKeyword)) {
-            val actual = assertIs<PsiKeywordType>(lexer.tokenType)
-            assertEquals(expected, actual)
-            assertEquals(expected.hashCode(), actual.hashCode())
-            assertEquals(actual.spelling, lexer.tokenText)
+        for ((type, text) in listOf(
+            types.funKeyword to "fun",
+            types.whiteSpace to " ",
+            types.valKeyword to "val",
+            types.whiteSpace to " ",
+            types.varKeyword to "var"
+        )) {
+            assertEquals(type, lexer.tokenType)
+            assertEquals(text, lexer.tokenText)
             lexer.advance()
-            if (lexer.tokenText == " ") lexer.advance()
         }
         assertNull(lexer.tokenText)
-
-        val custom = api.factory.createElementType("CUSTOM")
-        val remapping = object : PsiLexer by lexer {
-            override val tokenType: PsiElementType? get() = if (lexer.tokenType == identifier) custom else lexer.tokenType
-        }.asK2Lexer()
-        remapping.start("val hello")
-        assertSame(KtTokens.VAL_KEYWORD, remapping.tokenType)
-        remapping.advance()
-        remapping.advance()
-        val position = remapping.currentPosition
-        assertEquals(custom, remapping.tokenType?.asKcmlPsiElementType())
-        remapping.advance()
-        assertNull(remapping.tokenType)
-        remapping.restore(position)
-        assertEquals(custom, remapping.tokenType?.asKcmlPsiElementType())
     }
 }

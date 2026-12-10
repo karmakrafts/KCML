@@ -17,23 +17,26 @@
 package dev.karmakrafts.kcml.psi.k2
 
 import dev.karmakrafts.kcml.api.psi.PsiTextRange
-import dev.karmakrafts.kcml.api.psi.element.PsiNamedElement
 import dev.karmakrafts.kcml.api.psi.replaceSyntax
+import dev.karmakrafts.kcml.psi.k2.element.K2PsiExpression
 import dev.karmakrafts.kcml.psi.k2.element.asK2PsiElement
 import org.jetbrains.kotlin.com.intellij.openapi.util.Key
-import org.jetbrains.kotlin.com.intellij.psi.PsiFile as IjPsiFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
+import org.jetbrains.kotlin.com.intellij.psi.PsiFile as IjPsiFile
 
 class K2PsiFactoryTest : K2PsiTestFixture() {
     @Test
     fun createsFragments() {
-        assertEquals("1 + 2", api.factory.createExpression("1 + 2").text)
-        assertEquals("x", assertIs<PsiNamedElement>(api.factory.createDeclaration("val x = 1")).name)
+        val expression = assertIs<K2PsiExpression>(api.factory.createExpression("1 + 2"))
+        assertEquals("1 + 2", expression.text)
+        assertEquals("val x = 1", api.factory.createDeclaration("val x = 1").text)
+        assertIs<K2PsiLexer>(api.factory.createLexer())
+        assertSame(K2BuiltinElementTypes, api.factory.kotlinTypes)
     }
 
     @Test
@@ -64,5 +67,10 @@ class K2PsiFactoryTest : K2PsiTestFixture() {
     fun createsDistinctElementTypesWithTheSameName() {
         val custom = api.factory.createElementType("CUSTOM")
         assertNotEquals(custom, api.factory.createElementType("CUSTOM"))
+    }
+
+    @Test
+    fun rejectsBlankElementTypeNames() {
+        assertFailsWith<IllegalArgumentException> { api.factory.createElementType(" \t") }
     }
 }

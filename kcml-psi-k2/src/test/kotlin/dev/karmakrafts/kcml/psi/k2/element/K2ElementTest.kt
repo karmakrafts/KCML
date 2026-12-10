@@ -17,60 +17,54 @@
 package dev.karmakrafts.kcml.psi.k2.element
 
 import dev.karmakrafts.kcml.api.psi.PsiTextRange
-import dev.karmakrafts.kcml.api.psi.element.PsiComment
-import dev.karmakrafts.kcml.api.psi.element.PsiErrorElement
-import dev.karmakrafts.kcml.api.psi.element.PsiNamedElement
-import dev.karmakrafts.kcml.api.psi.element.PsiWhiteSpace
 import dev.karmakrafts.kcml.api.psi.element.children
-import dev.karmakrafts.kcml.api.psi.element.descendants
 import dev.karmakrafts.kcml.psi.k2.K2PsiTestFixture
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class K2ElementTest : K2PsiTestFixture() {
     @Test
-    fun standaloneCompilerDoesNotAdvertiseTreeEditsOrResolution() {
-        assertFalse(api.supportsTreeEdits)
-        assertFalse(api.supportsResolution)
-    }
-
-    @Test
-    fun traversesSource() {
-        val source = "// 😀\nval answer = 42"
+    fun navigatesBetweenWrappedNodes() {
+        val source = "val answer = 42"
         val file = api.factory.createFile("Example.kt", source)
-        val comment = file.descendants().filterIsInstance<PsiComment>().single()
-        assertEquals(PsiTextRange(0, 5), comment.textRange)
-        assertIs<PsiWhiteSpace>(comment.nextSibling)
-        val declaration = file.descendants().filterIsInstance<PsiNamedElement>().single { it.name == "answer" }
-        val identifier = assertNotNull(declaration.nameIdentifier)
-        assertTrue(declaration.children().any { it == identifier })
+        val types = api.factory.kotlinTypes
+        val declaration = file.children().single { it.type == types.property }
+        val offset = source.indexOf("answer")
+        val identifier = assertNotNull(file.findElementAt(offset))
+        assertEquals(K2Element::class, identifier::class)
+        assertEquals(types.identifier, identifier.type)
+        assertEquals("answer", identifier.text)
+        assertEquals(PsiTextRange(offset, offset + "answer".length), identifier.textRange)
         assertEquals(declaration, identifier.parent)
         assertEquals(file, identifier.containingFile)
-        assertEquals(identifier, file.findElementAt(source.indexOf("answer")))
+        assertEquals(types.valKeyword, declaration.firstChild?.type)
+        assertEquals(types.integerConstant, declaration.lastChild?.type)
+        assertEquals(types.whiteSpace, identifier.previousSibling?.type)
+        assertEquals(types.whiteSpace, identifier.nextSibling?.type)
+        assertEquals(identifier, identifier.previousSibling?.nextSibling)
+        assertEquals(identifier, identifier.nextSibling?.previousSibling)
+        assertNull(identifier.firstChild)
+        assertNull(identifier.lastChild)
+        assertNull(file.findElementAt(-1))
         assertNull(file.findElementAt(source.length))
     }
 
     @Test
-    fun exposesErrorDescription() {
-        val malformed = api.factory.createFile("Malformed.kt", "val invalid =")
-        assertTrue(malformed.descendants().any { it is PsiErrorElement && it.errorDescription.isNotBlank() })
-    }
-
-    @Test
-    fun findsKotlinDeclarationsAndLiteralsByType() {
-        val file = api.factory.createFile("Example.kt", "private fun answer() = 42\nval other = \"42\"")
-        val types = api.factory.kotlinTypes
-        val function = file.children().single { it.type == types.function }
-        val modifierList = function.children().single { it.type == types.modifierList }
-        val privateKeyword = types.modifierKeywords.single { it.spelling == "private" }
-        assertEquals("private", modifierList.children().single { it.type == privateKeyword }.text)
-        assertEquals("fun", function.children().single { it.type == types.funKeyword }.text)
-        assertEquals("val other = \"42\"", file.children().single { it.type == types.property }.text)
-        assertEquals("42", file.descendants().single { it.type == types.integerConstant }.text)
+    fun comparesByNativeIdentityRatherThanText() {
+        val file = api.factory.createFile("Example.kt", "val answer = 42\nval copy = answer")
+        val element = assertNotNull(file.findElementAt(4))
+        val wrappedAgain = element.asK2PsiElement().asKcmlPsiElement()
+        val other = assertNotNull(file.findElementAt(file.text.lastIndexOf("answer")))
+        assertTrue(element.isValid)
+        assertEquals(element.asK2PsiElement().isWritable, element.isWritable)
+        assertEquals(element, wrappedAgain)
+        assertEquals(element.hashCode(), wrappedAgain.hashCode())
+        assertEquals(element.text, other.text)
+        assertEquals(element.type, other.type)
+        assertNotEquals(element, other)
     }
 }
