@@ -17,7 +17,7 @@
 package dev.karmakrafts.kcml.fir.k2.element
 
 import dev.karmakrafts.kcml.api.fir.element.FirElement
-import dev.karmakrafts.kcml.api.fir.element.FirExpression
+import org.jetbrains.kotlin.fir.expressions.builder.buildArgumentList
 import org.jetbrains.kotlin.fir.expressions.builder.buildBlock
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,21 +29,27 @@ import kotlin.test.assertSame
 
 class K2ElementTest {
     @Test
-    fun wrapsDirectChildrenInVisitorOrderWithoutCopying() {
-        val grandchild = buildBlock {}
-        val first = buildBlock { statements += grandchild }
-        val second = buildBlock {}
-        val block = buildBlock { statements += listOf(first, second) }
-        val element = assertIs<FirExpression>(block.asKcmlFirElement())
+    fun fallsBackToTheBaseElementForAnArgumentList() {
+        val argument = buildBlock {}
+        val arguments = buildArgumentList { this.arguments += argument }
+        val wrapped = arguments.asKcmlFirElement()
 
-        assertSame(block, element.asK2FirElement())
-        assertEquals(listOf(first, second), element.children.map { it.asK2FirElement() })
-        assertSame(grandchild, element.children.first().children.single().asK2FirElement())
-        assertEquals(element, block.asKcmlFirElement())
-        assertEquals(element.hashCode(), block.asKcmlFirElement().hashCode())
-        assertNotEquals(first.asKcmlFirElement(), second.asKcmlFirElement())
-        assertNull(element.sourceStartOffset)
-        assertNull(element.sourceEndOffset)
+        assertEquals(K2Element::class, wrapped::class)
+        assertSame(arguments, wrapped.asK2FirElement())
+        assertSame(argument, assertIs<K2FirExpression>(wrapped.children.single()).asK2FirElement())
+    }
+
+    @Test
+    fun usesDelegateIdentityAndReportsMissingSourceOffsets() {
+        val arguments = buildArgumentList {}
+        val wrapped = arguments.asKcmlFirElement()
+        val sameDelegate = arguments.asKcmlFirElement()
+
+        assertEquals(wrapped, sameDelegate)
+        assertEquals(wrapped.hashCode(), sameDelegate.hashCode())
+        assertNotEquals(wrapped, buildArgumentList {}.asKcmlFirElement())
+        assertNull(wrapped.sourceStartOffset)
+        assertNull(wrapped.sourceEndOffset)
     }
 
     @Test
