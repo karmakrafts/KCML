@@ -59,6 +59,9 @@ nmcpSettings {
 }
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
+include("kcml-psi-api")
+
 include("kcml-hacks")
 include("kcml-plugin-api")
 include("kcml-plugin-loader")
