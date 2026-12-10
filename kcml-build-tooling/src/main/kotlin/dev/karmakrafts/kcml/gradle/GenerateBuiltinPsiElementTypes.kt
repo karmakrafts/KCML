@@ -88,7 +88,7 @@ abstract class GenerateBuiltinElementTypes : DefaultTask() {
         }
         val outputDirectory = sources.get().asFile
         fileSystemOperations.delete { delete(outputDirectory) }
-        file.writeTo(outputDirectory)
+        file.writeGeneratedKotlin(outputDirectory)
     }
 
     private fun readElements(outputKind: Kind): List<Element> {
