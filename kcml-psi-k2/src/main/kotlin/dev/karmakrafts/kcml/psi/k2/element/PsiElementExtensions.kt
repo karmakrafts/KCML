@@ -20,6 +20,7 @@ import dev.karmakrafts.kcml.api.psi.element.PsiElement
 import dev.karmakrafts.kcml.api.psi.element.PsiFile
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment as IjPsiComment
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement as IjPsiElement
 import org.jetbrains.kotlin.com.intellij.psi.PsiErrorElement as IjPsiErrorElement
@@ -47,3 +48,7 @@ fun PsiElement.asK2PsiElement(): IjPsiElement {
     require(this is K2Element) { "Expected an element backed by K2 PSI" }
     return delegate
 }
+
+/** Returns the underlying compiler Kotlin file; rejects non-Kotlin or foreign files. */
+fun PsiFile.asK2PsiFile(): KtFile =
+    requireNotNull(asK2PsiElement() as? KtFile) { "Expected a Kotlin file backed by K2 PSI" }

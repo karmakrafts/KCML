@@ -18,8 +18,10 @@ package dev.karmakrafts.kcml.psi.k2.element
 
 import dev.karmakrafts.kcml.api.psi.element.PsiElementType
 import dev.karmakrafts.kcml.api.psi.element.PsiKeywordType
+import dev.karmakrafts.kcml.api.psi.element.PsiSingleValueTokenType
 import org.jetbrains.kotlin.com.intellij.psi.tree.IElementType
 import org.jetbrains.kotlin.lexer.KtKeywordToken
+import org.jetbrains.kotlin.lexer.KtSingleValueToken
 
 internal open class K2PsiElementType(internal val delegate: IElementType) : PsiElementType {
     @Suppress("UnstableApiUsage") // We need debugName
@@ -30,7 +32,10 @@ internal open class K2PsiElementType(internal val delegate: IElementType) : PsiE
     final override fun hashCode(): Int = System.identityHashCode(delegate)
 }
 
-internal class K2PsiKeywordType(private val keyword: KtKeywordToken) : K2PsiElementType(keyword), PsiKeywordType {
-    override val spelling: String get() = keyword.value
+internal open class K2PsiSingleValueTokenType(private val token: KtSingleValueToken) : K2PsiElementType(token), PsiSingleValueTokenType {
+    override val spelling: String get() = token.value
+}
+
+internal class K2PsiKeywordType(private val keyword: KtKeywordToken) : K2PsiSingleValueTokenType(keyword), PsiKeywordType {
     override val isSoft: Boolean get() = keyword.isSoft
 }

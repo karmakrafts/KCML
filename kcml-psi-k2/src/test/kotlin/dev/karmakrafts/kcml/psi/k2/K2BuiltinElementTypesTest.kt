@@ -77,9 +77,7 @@ class K2BuiltinElementTypesTest : K2PsiTestFixture() {
             val nativeType = field.get(null) as IElementType
             val type = assertIs<PsiElementType>(getter.invoke(K2BuiltinElementTypes), getterName)
             assertSame(
-                nativeType,
-                type.requireK2Type(),
-                "${field.declaringClass.simpleName}.${field.name}: $getterName"
+                nativeType, type.requireK2Type(), "${field.declaringClass.simpleName}.${field.name}: $getterName"
             )
             if (nativeType is KtKeywordToken) {
                 assertEquals(PsiKeywordType::class.java, getter.returnType, getterName)

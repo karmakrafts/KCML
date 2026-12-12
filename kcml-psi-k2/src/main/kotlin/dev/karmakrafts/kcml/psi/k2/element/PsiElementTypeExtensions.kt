@@ -20,12 +20,16 @@ import dev.karmakrafts.kcml.api.psi.element.PsiElementType
 import dev.karmakrafts.kcml.api.psi.element.PsiKeywordType
 import org.jetbrains.kotlin.com.intellij.psi.tree.IElementType
 import org.jetbrains.kotlin.lexer.KtKeywordToken
+import org.jetbrains.kotlin.lexer.KtSingleValueToken
 
 /**
  * Adapts this K2 element type to the common PSI API, preserving its native identity.
  */
-fun IElementType.asKcmlPsiElementType(): PsiElementType =
-    if (this is KtKeywordToken) asKcmlPsiElementType() else K2PsiElementType(this)
+fun IElementType.asKcmlPsiElementType(): PsiElementType = when (this) {
+    is KtKeywordToken -> asKcmlPsiElementType()
+    is KtSingleValueToken -> K2PsiSingleValueTokenType(this)
+    else -> K2PsiElementType(this)
+}
 
 /** Adapts this K2 keyword type, including its spelling and soft-keyword status. */
 fun KtKeywordToken.asKcmlPsiElementType(): PsiKeywordType = K2PsiKeywordType(this)
