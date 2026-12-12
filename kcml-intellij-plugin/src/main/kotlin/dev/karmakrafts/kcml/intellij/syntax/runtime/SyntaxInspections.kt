@@ -101,7 +101,7 @@ internal object SyntaxInspections {
                     val severity = ProblemDescriptorUtil.highlightTypeFromDescriptor(descriptor, level, registrar)
                         .getSeverity(element)
                     val message = ProblemDescriptorUtil.renderDescriptionMessage(descriptor, element)
-                    add(Problem(severity, message, rule?.range ?: mappedRange))
+                    add(Problem(severity, message, rule?.range?.toIdeRange() ?: mappedRange))
                 }
             }
         }

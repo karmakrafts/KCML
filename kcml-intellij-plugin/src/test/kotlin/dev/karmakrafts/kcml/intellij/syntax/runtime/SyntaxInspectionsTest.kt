@@ -28,6 +28,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import dev.karmakrafts.kcml.api.ExperimentalKcmlApi
+import dev.karmakrafts.kcml.psi.k2.element.asKcmlPsiFile
 import dev.karmakrafts.kcml.api.extension.syntax.InspectionMode
 import dev.karmakrafts.kcml.api.extension.syntax.InspectionRule
 import org.jetbrains.kotlin.idea.KotlinLanguage
@@ -135,7 +136,7 @@ class SyntaxInspectionsTest : LightJavaCodeInsightFixtureTestCase() {
 
     private fun rule(
         source: String, range: TextRange, mode: InspectionMode = InspectionMode.DESUGARED
-    ): InspectionRule = InspectionRule(KtPsiFactory(project).createFile("Inspections.kt", source), mode, range)
+    ): InspectionRule = InspectionRule(KtPsiFactory(project).createFile("Inspections.kt", source).asKcmlPsiFile(), mode, range.toPsiRange())
 
     private fun collect(
         sourceText: String, loweredText: String, rules: List<InspectionRule> = emptyList()

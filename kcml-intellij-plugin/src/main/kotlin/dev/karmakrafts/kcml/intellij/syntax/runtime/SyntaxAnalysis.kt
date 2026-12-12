@@ -156,7 +156,7 @@ internal object SyntaxAnalysis {
             InspectionSeverity.WEAK_WARNING -> HighlightSeverity.WEAK_WARNING
             InspectionSeverity.INFORMATION -> HighlightSeverity.INFORMATION
         }
-        SyntaxInspections.Problem(severity, it.message, it.range)
+        SyntaxInspections.Problem(severity, it.message, it.range.toIdeRange())
     }
 
     private fun collectSyntaxDiagnostics(file: KtFile, offsets: SyntaxOffsetMap): List<Diagnostic> = buildList {

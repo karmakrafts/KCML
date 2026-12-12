@@ -29,6 +29,7 @@ import dev.karmakrafts.kcml.api.extension.syntax.Completion
 import dev.karmakrafts.kcml.intellij.syntax.runtime.SyntaxAnalysisContext
 import dev.karmakrafts.kcml.intellij.syntax.runtime.SyntaxOffsetMap
 import dev.karmakrafts.kcml.intellij.syntax.runtime.SyntaxRuntime
+import dev.karmakrafts.kcml.psi.k2.element.asK2PsiElement
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.analysisContext
 
@@ -66,7 +67,7 @@ internal class SyntaxCompletionContributor : CompletionContributor() {
     private fun addCustomCompletions(completions: List<Completion>, result: CompletionResultSet) {
         for ((val lookupString, val insertText, val tailText, val typeText, val element) in completions) {
             result.addElement(
-                LookupElementBuilder.create(element ?: lookupString, lookupString)
+                LookupElementBuilder.create(element?.asK2PsiElement() ?: lookupString, lookupString)
                     .withTailText(tailText)
                     .withTypeText(typeText)
                     .withInsertHandler { context, _ ->

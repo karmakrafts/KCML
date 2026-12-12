@@ -23,6 +23,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.util.PsiTreeUtil
 import dev.karmakrafts.kcml.api.ExperimentalKcmlApi
 import dev.karmakrafts.kcml.api.extension.syntax.Highlighting
+import dev.karmakrafts.kcml.api.psi.PsiTextRange
 import org.jetbrains.kotlin.idea.base.highlighting.KotlinBeforeResolveHighlightingVisitor
 import org.jetbrains.kotlin.psi.KtFile
 import java.util.*
@@ -55,7 +56,7 @@ internal object SyntaxHighlighting {
                 val info = holder[index]
                 val key = info.forcedTextAttributesKey ?: info.type.attributesKey
                 val range = offsets.toSource(TextRange(info.startOffset, info.endOffset))
-                if (!range.isEmpty) add(Highlighting(range, key.externalName))
+                if (!range.isEmpty) add(Highlighting(range.toPsiRange(), key.externalName))
             }
         }
     }
@@ -77,10 +78,10 @@ internal object SyntaxHighlighting {
                 // Preserve portions of the previous override outside the replacement range
                 if (previous.range.startOffset < start) {
                     ranges[previous.range.startOffset] =
-                        previous.copy(range = TextRange(previous.range.startOffset, start))
+                        previous.copy(range = PsiTextRange(previous.range.startOffset, start))
                 }
                 if (previous.range.endOffset > end) {
-                    ranges[end] = previous.copy(range = TextRange(end, previous.range.endOffset))
+                    ranges[end] = previous.copy(range = PsiTextRange(end, previous.range.endOffset))
                 }
             }
             // Later overrides take precedence wherever plugin-provided ranges overlap

@@ -26,8 +26,6 @@ import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.facet.FacetManager
 import com.intellij.lang.LanguageAnnotators
 import com.intellij.lang.annotation.HighlightSeverity
-import com.intellij.lexer.DelegateLexer
-import com.intellij.lexer.Lexer
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.application.runReadActionBlocking
@@ -45,15 +43,13 @@ import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.profile.ProfileChangeAdapter
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager
 import com.intellij.psi.PsiErrorElement
-import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.ui.UIUtil
 import dev.karmakrafts.kcml.api.ExperimentalKcmlApi
-import dev.karmakrafts.kcml.api.extension.AbstractExtension
-import dev.karmakrafts.kcml.api.extension.ExtensionId
+import dev.karmakrafts.kcml.api.extension.ExtensionDependency
 import dev.karmakrafts.kcml.api.extension.syntax.Completion
 import dev.karmakrafts.kcml.api.extension.syntax.GrammarRule
 import dev.karmakrafts.kcml.api.extension.syntax.Highlighting
@@ -82,7 +78,14 @@ import dev.karmakrafts.kcml.internal.org.objectweb.asm.Opcodes
 import dev.karmakrafts.kcml.internal.org.objectweb.asm.commons.ClassRemapper
 import dev.karmakrafts.kcml.internal.org.objectweb.asm.commons.Remapper
 import dev.karmakrafts.kcml.util.kcmlNativeTarget
-import org.jetbrains.kotlin.KtNodeTypes
+import dev.karmakrafts.kcml.api.psi.PsiApi
+import dev.karmakrafts.kcml.api.psi.PsiLexer
+import dev.karmakrafts.kcml.api.psi.PsiTextRange
+import dev.karmakrafts.kcml.api.psi.element.PsiNamedElement
+import dev.karmakrafts.kcml.api.psi.element.PsiElementType
+import dev.karmakrafts.kcml.api.psi.element.descendants
+import dev.karmakrafts.kcml.api.psi.element.PsiErrorElement as ApiPsiErrorElement
+import dev.karmakrafts.kcml.api.psi.element.PsiFile as ApiPsiFile
 import org.jetbrains.kotlin.cli.common.arguments.K2JVMCompilerArguments
 import org.jetbrains.kotlin.config.CompilerSettings
 import org.jetbrains.kotlin.idea.KotlinLanguage
@@ -90,10 +93,8 @@ import org.jetbrains.kotlin.idea.facet.KotlinFacet
 import org.jetbrains.kotlin.idea.facet.KotlinFacetType
 import org.jetbrains.kotlin.idea.highlighter.KotlinHighlightingColors
 import org.jetbrains.kotlin.konan.config.konanTarget
-import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtProperty
-import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtVisitorVoid
 import java.nio.file.Files
 import java.nio.file.Path
@@ -131,16 +132,18 @@ class SyntaxFixturePlugin : CompilerPlugin {
 }
 
 @OptIn(ExperimentalKcmlApi::class)
-@ExtensionId("syntax")
-class SyntaxFixtureExtension : AbstractExtension(), SyntaxExtension {
-    override fun createLexer(delegate: Lexer, frontend: SyntaxFrontend): Lexer {
+class SyntaxFixtureExtension : SyntaxExtension {
+    override val id: String = "syntax"
+    override val dependencies: List<ExtensionDependency> = emptyList()
+    override fun createLexer(delegate: PsiLexer, frontend: SyntaxFrontend): PsiLexer {
         check(frontend.pluginId == "ide_fixture")
-        return object : DelegateLexer(delegate) {
-            override fun getTokenType(): IElementType? =
-                if (delegate.tokenType == KtTokens.IDENTIFIER && delegate.bufferSequence.subSequence(
+        val types = PsiApi.builtinElementTypes
+        return object : PsiLexer by delegate {
+            override val tokenType: PsiElementType? get() =
+                if (delegate.tokenType == types.identifier && delegate.buffer.subSequence(
                         delegate.tokenStart, delegate.tokenEnd
                     ).toString() == "fn"
-                ) KtTokens.FUN_KEYWORD
+                ) types.funKeyword
                 else delegate.tokenType
         }
     }
@@ -151,7 +154,7 @@ class SyntaxFixtureExtension : AbstractExtension(), SyntaxExtension {
         if (builder.tokenText == "magic") {
             val marker = builder.mark()
             builder.advanceLexer()
-            marker.done(KtNodeTypes.INTEGER_CONSTANT)
+            marker.done(PsiApi.builtinElementTypes.integerConstant)
             return true
         }
         if (builder.tokenText == "unwrap") {
@@ -164,28 +167,28 @@ class SyntaxFixtureExtension : AbstractExtension(), SyntaxExtension {
         return false
     }
 
-    override fun lower(file: KtFile, frontend: SyntaxFrontend): KtFile {
+    override fun lower(file: ApiPsiFile, frontend: SyntaxFrontend): ApiPsiFile {
         frontend.logger.info("Syntax fixture lowering")
         (System.getProperties()["kcml.syntax.test.lowerStarted"] as? CountDownLatch)?.let { started ->
             val release = System.getProperties()["kcml.syntax.test.lowerRelease"] as CountDownLatch
             started.countDown()
             check(release.await(30, TimeUnit.SECONDS))
         }
-        check(PsiTreeUtil.collectElementsOfType(file, PsiErrorElement::class.java).isEmpty()) { file.node.toString() }
+        check(file.descendants().none { it is ApiPsiErrorElement }) { file.text }
         val text = file.text.replace("fn ", "fun ")
             .replace("magic", "42")
             .replace("unwrap ", "")
             .replace("inspectMe", "val first = 1;\nval second = 2;\n")
-        return KtPsiFactory(file.project).createFile(file.name, text)
+        return PsiApi.factory.createFile(file.name, text)
     }
 
-    override fun highlight(file: KtFile, frontend: SyntaxFrontend): List<Highlighting> =
-        PsiTreeUtil.collectElementsOfType(file, KtProperty::class.java).filter { it.name == "themed" }.map {
-            Highlighting(it.nameIdentifier!!.textRange, "DEFAULT_KEYWORD")
-        }
+    override fun highlight(file: ApiPsiFile, frontend: SyntaxFrontend): List<Highlighting> =
+        properties(file).filter { it.name == "themed" }.map {
+            Highlighting(it.nameIdentifier!!.textRange!!, "DEFAULT_KEYWORD")
+        }.toList()
 
-    override fun complete(file: KtFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion>? {
-        check(offset in 0..file.textLength)
+    override fun complete(file: ApiPsiFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion>? {
+        check(offset in 0..file.text.length)
         if (file.text.startsWith("// suppressCompletion")) return emptyList()
         if (!file.text.startsWith("// customCompletion")) return null
         return listOf(
@@ -194,7 +197,7 @@ class SyntaxFixtureExtension : AbstractExtension(), SyntaxExtension {
         )
     }
 
-    override fun inspectionRules(file: KtFile, frontend: SyntaxFrontend): List<InspectionRule> {
+    override fun inspectionRules(file: ApiPsiFile, frontend: SyntaxFrontend): List<InspectionRule> {
         if (file.text.startsWith("// suppressAllInspections")) return listOf(
             InspectionRule(file, InspectionMode.SUPPRESS)
         )
@@ -204,16 +207,19 @@ class SyntaxFixtureExtension : AbstractExtension(), SyntaxExtension {
             else -> return emptyList()
         }
         return Regex("\\binspectMe\\b").findAll(file.text).map {
-            InspectionRule(file, mode, TextRange(it.range.first, it.range.last + 1))
+            InspectionRule(file, mode, PsiTextRange(it.range.first, it.range.last + 1))
         }.toList()
     }
 
-    override fun inspect(file: KtFile, frontend: SyntaxFrontend): List<Inspection> {
+    override fun inspect(file: ApiPsiFile, frontend: SyntaxFrontend): List<Inspection> {
         if (!file.text.startsWith("// suppressAllInspections custom")) return emptyList()
-        return PsiTreeUtil.collectElementsOfType(file, KtProperty::class.java).map {
+        return properties(file).map {
             Inspection(it.nameIdentifier!!, "Custom syntax inspection", InspectionSeverity.WEAK_WARNING)
-        }
+        }.toList()
     }
+
+    private fun properties(file: ApiPsiFile): Sequence<PsiNamedElement> =
+        file.descendants().filterIsInstance<PsiNamedElement>().filter { it.type == PsiApi.builtinElementTypes.property }
 }
 
 class SyntaxRuntimeTest : LightJavaCodeInsightFixtureTestCase() {
@@ -544,7 +550,7 @@ class SyntaxRuntimeTest : LightJavaCodeInsightFixtureTestCase() {
                 text.indexOf("magic", text.indexOf("fn local")) to "KOTLIN_NUMBER",
                 text.indexOf("magic +") to "KOTLIN_NUMBER"
             ).map { [start, key] ->
-                Highlighting(TextRange(start, start + if (key == "KOTLIN_KEYWORD") 2 else 5), key)
+                Highlighting(PsiTextRange(start, start + if (key == "KOTLIN_KEYWORD") 2 else 5), key)
             }
             assertEquals(
                 expected.sortedBy { it.range.startOffset },
@@ -1201,8 +1207,16 @@ class SyntaxRuntimeTest : LightJavaCodeInsightFixtureTestCase() {
                 else -> internalName
             }
         }
+        val fixtureClass = requireNotNull(javaClass.classLoader.getResource("${fixture}Plugin.class"))
+        val suffixes = Files.list(Path.of(fixtureClass.toURI()).parent).use { files ->
+            val prefix = fixture.substringAfterLast('/')
+            files.map { it.fileName.toString() }
+                .filter { it.startsWith(prefix) && it.endsWith(".class") }
+                .map { it.removePrefix(prefix).removeSuffix(".class") }
+                .sorted().toList()
+        }
         JarOutputStream(Files.newOutputStream(jar)).use { output ->
-            for (suffix in listOf("Plugin", "Extension", $$"Extension$createLexer$1")) {
+            for (suffix in suffixes) {
                 val name = "$fixture$suffix"
                 val writer = ClassWriter(0)
                 javaClass.classLoader.getResourceAsStream("$name.class")!!.use { input ->

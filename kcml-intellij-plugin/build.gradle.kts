@@ -62,6 +62,7 @@ dependencies {
     implementation(project(path = ":kcml-plugin-loader", configuration = "ideaRuntimeElements"))
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.kotlin.test)
+    testImplementation(projects.kcmlMixinApi)
     syntaxTestPlugins(projects.kcmlExamplePlugin)
 
     intellijPlatform {
@@ -93,7 +94,7 @@ tasks {
             it.name != "kotlinc.kotlin-compiler-cli.jar" || !it.path.contains("/kmm-plugin/")
         }
         // IDE extensions resolve resources from sandbox copies, classpath artifacts, and external syntax plugins.
-        systemProperty("vfs.additional-allowed-roots", classpath.files
+        systemProperty("vfs.additional-allowed-roots", classpath.files.asSequence()
             .map { if (it.isFile) it.parentFile else it }
             .plus(syntaxTestPlugins.files.map { it.parentFile })
             .plus(named<PrepareSandboxTask>("prepareTestSandbox").get().sandboxPluginsDirectory.get().asFile)

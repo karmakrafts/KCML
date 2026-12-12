@@ -21,6 +21,7 @@ import com.intellij.codeInspection.SuppressQuickFix
 import com.intellij.psi.PsiElement
 import dev.karmakrafts.kcml.api.ExperimentalKcmlApi
 import dev.karmakrafts.kcml.intellij.syntax.runtime.SyntaxAnalysis
+import dev.karmakrafts.kcml.intellij.syntax.runtime.intersects
 import org.jetbrains.kotlin.psi.KtFile
 
 @OptIn(ExperimentalKcmlApi::class)

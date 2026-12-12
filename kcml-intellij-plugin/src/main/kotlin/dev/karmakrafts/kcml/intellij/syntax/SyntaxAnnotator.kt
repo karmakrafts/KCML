@@ -23,6 +23,7 @@ import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.psi.PsiElement
 import dev.karmakrafts.kcml.api.ExperimentalKcmlApi
 import dev.karmakrafts.kcml.intellij.syntax.runtime.SyntaxAnalysis
+import dev.karmakrafts.kcml.intellij.syntax.runtime.toIdeRange
 import org.jetbrains.kotlin.psi.KtFile
 
 @OptIn(ExperimentalKcmlApi::class)
@@ -32,7 +33,7 @@ internal class SyntaxAnnotator : Annotator {
         (val diagnostics, val highlighting, val inspections) = SyntaxAnalysis.result(file) ?: return
         for ((range, textAttributesKey) in highlighting) {
             holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
-                .range(range)
+                .range(range.toIdeRange())
                 .textAttributes(TextAttributesKey.createTextAttributesKey(textAttributesKey))
                 .problemGroup(SyntaxProblemGroup)
                 .create()

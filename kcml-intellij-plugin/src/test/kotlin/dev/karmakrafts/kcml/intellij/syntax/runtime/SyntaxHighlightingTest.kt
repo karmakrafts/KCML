@@ -16,7 +16,7 @@
 
 package dev.karmakrafts.kcml.intellij.syntax.runtime
 
-import com.intellij.openapi.util.TextRange
+import dev.karmakrafts.kcml.api.psi.PsiTextRange
 import dev.karmakrafts.kcml.api.ExperimentalKcmlApi
 import dev.karmakrafts.kcml.api.extension.syntax.Highlighting
 import org.junit.Test
@@ -24,7 +24,7 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalKcmlApi::class)
 class SyntaxHighlightingTest {
-    private fun highlight(start: Int, end: Int, key: String) = Highlighting(TextRange(start, end), key)
+    private fun highlight(start: Int, end: Int, key: String) = Highlighting(PsiTextRange(start, end), key)
 
     @Test
     fun nonOverlappingRangesAreSortedAndInvalidRangesAreIgnored() {
