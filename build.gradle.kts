@@ -33,14 +33,19 @@ plugins {
     base
     signing
     `maven-publish`
+    id("dev.karmakrafts.kcml.buildtooling") apply false
+    id("dev.karmakrafts.kcml.kcml-gradle-plugin") apply false
+    id("dev.karmakrafts.kcml.kcml-gradle-dev-plugin") apply false
 }
 
 group = "dev.karmakrafts.kcml"
 version = GitLabCI.getDefaultVersion(libs.versions.kcml)
 
+// Just for convenience wire external build roots into main top level check task
 tasks.named("check") {
     dependsOn(subprojects.map { "${it.path}:check" })
     dependsOn(gradle.includedBuild("kcml-gradle-plugin").task(":check"))
+    dependsOn(gradle.includedBuild("kcml-gradle-dev-plugin").task(":check"))
 }
 
 subprojects {
