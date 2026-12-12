@@ -22,6 +22,7 @@ import kotlin.test.assertEquals
 private var jsConstantInitializer: Int = 0x4B434D4C
 private fun jsBodyTransform(): Int = 43
 
+@CustomIntrinsic
 @Suppress("UNUSED_PARAMETER")
 private fun jsTransformedIntrinsic(first: Int, second: Int, result: Int): Int = error("Not intrinsified")
 

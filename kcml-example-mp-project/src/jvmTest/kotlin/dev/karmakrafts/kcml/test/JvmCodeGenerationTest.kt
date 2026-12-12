@@ -19,7 +19,18 @@ package dev.karmakrafts.kcml.test
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION)
+private annotation class JvmIntrinsic
+
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION)
+private annotation class JvmInitializationCount
+
+@JvmIntrinsic
 private fun jvmIntrinsic(value: Int): Int = error("JVM intrinsic was not replaced: $value")
+
+@JvmInitializationCount
 private fun jvmInitializationCount(): Int = -1
 private fun jvmReturnTransform(): Int = 0x4B434D4D
 private fun jvmUnchanged(value: Int): Int = value + 1

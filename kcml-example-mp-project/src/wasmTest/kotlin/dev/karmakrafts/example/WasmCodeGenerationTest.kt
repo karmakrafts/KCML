@@ -25,6 +25,7 @@ private fun wasmBodyTransform(): Int = 43
 private var wasmFieldTransform: Int = 43
 private var wasmConstantInitializer: Int = 0x4B434D4C
 
+@CustomIntrinsic
 @Suppress("UNUSED_PARAMETER")
 private fun wasmTransformedIntrinsic(first: Int, second: Int, result: Int): Int = error("Not intrinsified")
 
