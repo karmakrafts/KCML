@@ -19,15 +19,19 @@ package dev.karmakrafts.kcml.mixin.llvm
 import dev.karmakrafts.kcml.api.mixin.Capture
 import dev.karmakrafts.kcml.api.mixin.IndirectMixin
 import dev.karmakrafts.kcml.api.mixin.Inject
+import dev.karmakrafts.kcml.api.mixin.Inject.Order
 import dev.karmakrafts.kcml.api.mixin.ReturnContext
+import dev.karmakrafts.kcml.api.target.NativeCompileTarget
+import dev.karmakrafts.kcml.api.target.OnlyOn
 import dev.karmakrafts.kcml.target.CustomNativeConfigurables
 import dev.karmakrafts.kcml.target.CustomNativeLinker
 import org.jetbrains.kotlin.konan.target.Configurables
 import org.jetbrains.kotlin.konan.target.LinkerFlags
 
+@OnlyOn(NativeCompileTarget::class)
 @IndirectMixin("org.jetbrains.kotlin.konan.target.LinkerKt", -999)
 internal object LinkerKtMixin {
-    @Inject(name = "linker", order = Inject.Order.BEFORE)
+    @Inject(name = "linker", order = Order.BEFORE)
     @JvmStatic
     fun linker(context: ReturnContext<LinkerFlags>, @Capture(index = 0) configurables: Configurables) {
         if (configurables is CustomNativeConfigurables) {

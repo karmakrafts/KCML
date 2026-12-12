@@ -17,34 +17,48 @@
 package dev.karmakrafts.kcml.extension
 
 import dev.karmakrafts.kcml.api.InternalKcmlApi
-import dev.karmakrafts.kcml.api.extension.AbstractExtension
 import dev.karmakrafts.kcml.api.extension.Extension
-import dev.karmakrafts.kcml.api.extension.ExtensionDependsOn
-import dev.karmakrafts.kcml.api.extension.ExtensionId
+import dev.karmakrafts.kcml.api.extension.ExtensionDependency
+import dev.karmakrafts.kcml.api.extension.find
+import dev.karmakrafts.kcml.api.extension.get
 import dev.karmakrafts.kcml.api.util.Order
 import dev.karmakrafts.kcml.log.MessageCollectorLoggerFactory
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 @OptIn(InternalKcmlApi::class)
 class DefaultExtensionRegistryTest {
-    @ExtensionId("foundation")
-    private class FoundationExtension : AbstractExtension()
+    private class FoundationExtension : Extension {
+        override val id: String = "foundation"
+        override val dependencies: List<ExtensionDependency> = emptyList()
+    }
 
-    @ExtensionId("dependent")
-    @ExtensionDependsOn("foundation", order = Order.AFTER)
-    private class AfterExtension : AbstractExtension()
+    private class AfterExtension : Extension {
+        override val id: String = "dependent"
+        override val dependencies: List<ExtensionDependency> = listOf(
+            ExtensionDependency("foundation"), ExtensionDependency("optional", required = false, order = Order.BEFORE)
+        )
+    }
 
-    @ExtensionId("dependent")
-    @ExtensionDependsOn("foundation", order = Order.BEFORE)
-    private class BeforeExtension : AbstractExtension()
+    private class BeforeExtension : Extension {
+        override val id: String = "dependent"
+        override val dependencies: List<ExtensionDependency> = listOf(ExtensionDependency("foundation", order = Order.BEFORE))
+    }
 
-    private fun sorted(dependent: Extension): List<String> {
+    private class PortableExtension(override val id: String) : Extension
+
+    private fun createRegistry(): DefaultExtensionRegistry {
         val loader = PluginLoaderImpl
         val logger = MessageCollectorLoggerFactory(loader, MessageCollector.NONE)("registry-test")
-        val registry = DefaultExtensionRegistry(loader, "registry-test", logger)
+        return DefaultExtensionRegistry(loader, "registry-test", logger)
+    }
+
+    private fun sorted(dependent: Extension): List<String> {
+        val registry = createRegistry()
         registry.register(dependent)
         registry.register(FoundationExtension())
         registry.freeze()
@@ -59,5 +73,34 @@ class DefaultExtensionRegistryTest {
     @Test
     fun `different extension implementations can depend on running before one another`() {
         assertEquals(listOf("dependent", "foundation"), sorted(BeforeExtension()))
+    }
+
+    @Test
+    fun `registry uses the metadata already exposed by the extension`() {
+        val registry = createRegistry()
+        val extension = AfterExtension()
+        assertEquals("dependent", extension.id)
+        val dependencies = extension.dependencies
+        registry.register(extension)
+        assertSame(extension, registry["dependent"])
+        assertSame(extension, registry.get<AfterExtension>())
+        assertSame(dependencies, extension.dependencies)
+        assertEquals(
+            mapOf("foundation" to (true to Order.AFTER), "optional" to (false to Order.BEFORE)),
+            extension.dependencies.associate { it.id to (it.required to it.order) }
+        )
+        registry.unregister(extension)
+        assertNull(registry.find("dependent"))
+    }
+
+    @Test
+    fun `type lookup works without markers and rejects ambiguous types`() {
+        val registry = createRegistry()
+        val extension = PortableExtension("first")
+        registry.register(extension)
+        assertSame(extension, registry.find<PortableExtension>())
+        registry.register(PortableExtension("second"))
+        assertNull(registry.find<PortableExtension>())
+        assertSame(extension, registry["first"])
     }
 }

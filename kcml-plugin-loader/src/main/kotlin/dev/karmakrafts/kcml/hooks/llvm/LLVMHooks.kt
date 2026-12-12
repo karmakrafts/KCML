@@ -25,6 +25,8 @@ import dev.karmakrafts.kcml.backend.llvm.LateNativeBackendImpl
 import dev.karmakrafts.kcml.backend.llvm.NativeCodeGeneratorImpl
 import dev.karmakrafts.kcml.hooks.ActualType
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
+import dev.karmakrafts.kcml.ir.k2.element.asKcmlIrElement
+import dev.karmakrafts.kcml.ir.k2.withKcmlIrApi
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
 import kotlinx.cinterop.ExperimentalForeignApi
 import llvm.LLVMValueRef
@@ -51,18 +53,22 @@ object LLVMHooks {
         return CodeGeneratorVisitorView.fromImpl(codeGeneratorVisitor, PluginLoaderImpl)
             .fold(onSuccess = onSuccess@{ codeGeneratorVisitorView ->
                 // Invoke all native code generation extensions
-                val loggerFactory = codeGeneratorVisitorView.generationState.loggerFactory
+                val state = codeGeneratorVisitorView.generationState
+                val wrappedElement = element.asKcmlIrElement(state.irBuiltIns)
+                val loggerFactory = state.loggerFactory
                 val logger = loggerFactory("KCML")
                 for ([pluginId, extension] in extensions) {
                     require(extension is NativeCodeGenerationExtension)
                     val backend = LateNativeBackendImpl.fromView(
-                        codeGeneratorVisitorView.generationState, pluginId, PluginLoaderImpl
+                        state, pluginId, PluginLoaderImpl
                     )
                     try {
-                        if (!extension.shouldProcess(element, backend)) continue
-                        val result = with(extension) {
-                            with(NativeCodeGeneratorImpl.fromView(codeGeneratorVisitorView, backend)) {
-                                process(element)
+                        val result = state.irBuiltIns.withKcmlIrApi {
+                            if (!extension.shouldProcess(wrappedElement, backend)) return@withKcmlIrApi null
+                            with(extension) {
+                                with(NativeCodeGeneratorImpl.fromView(codeGeneratorVisitorView, backend)) {
+                                    process(wrappedElement)
+                                }
                             }
                         }
                         if (result != null) return@onSuccess result
@@ -94,7 +100,7 @@ object LLVMHooks {
             for ([pluginId, extension] in extensions) {
                 val backend = LateNativeBackendImpl.fromView(stateView, pluginId, PluginLoaderImpl)
                 try {
-                    extension.init(backend)
+                    stateView.irBuiltIns.withKcmlIrApi { extension.init(backend) }
                 } catch (error: Throwable) {
                     logger.error("A late extension from plugin '$pluginId' has caused an exception: ${error.stackTraceToString()}")
                 }

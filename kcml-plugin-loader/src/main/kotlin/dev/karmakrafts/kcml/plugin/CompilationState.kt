@@ -18,7 +18,9 @@ package dev.karmakrafts.kcml.plugin
 
 import dev.karmakrafts.kcml.api.InternalKcmlApi
 import dev.karmakrafts.kcml.api.log.Logger
+import dev.karmakrafts.kcml.api.plugin.CompilerOption
 import dev.karmakrafts.kcml.api.plugin.CompilerPlugin
+import dev.karmakrafts.kcml.api.plugin.ScopedOptionParser
 import dev.karmakrafts.kcml.api.target.CompileTarget
 import dev.karmakrafts.kcml.api.target.NativeArchitectureConfiguration
 import dev.karmakrafts.kcml.extension.DefaultExtensionRegistry
@@ -28,6 +30,7 @@ import dev.karmakrafts.kcml.log.MessageCollectorLoggerFactory
 import dev.karmakrafts.kcml.target.CompileTargetRegistryImpl
 import org.jetbrains.kotlin.compiler.plugin.CommandLineProcessor
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
+import org.jetbrains.kotlin.konan.target.KonanTarget
 import java.net.URLClassLoader
 import java.util.concurrent.ConcurrentHashMap
 
@@ -41,8 +44,9 @@ class CompilationState {
     val sortedPlugins: LinkedHashMap<String, CompilerPlugin> = LinkedHashMap()
     val compileTargetRegistry: CompileTargetRegistryImpl = CompileTargetRegistryImpl()
     var compileTarget: CompileTarget? = null
+    internal var konanTarget: KonanTarget? = null
     var nativeArchitecture: NativeArchitectureConfiguration? = null
-    val optionProcessors: ArrayList<CommandLineProcessor> = ArrayList()
+    internal val pluginOptions: LinkedHashMap<String, List<Pair<CompilerOption, ScopedOptionParser>>> = LinkedHashMap()
     var commandLineProcessor: CommandLineProcessor? = null
     var arePluginsPreInitialized: Boolean = false
     var areOptionsProcessed: Boolean = false

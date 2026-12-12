@@ -19,7 +19,10 @@ package dev.karmakrafts.kcml.mixin.js
 import dev.karmakrafts.kcml.api.mixin.Capture
 import dev.karmakrafts.kcml.api.mixin.DirectMixin
 import dev.karmakrafts.kcml.api.mixin.Inject
+import dev.karmakrafts.kcml.api.mixin.Inject.Order
 import dev.karmakrafts.kcml.api.mixin.ReturnContext
+import dev.karmakrafts.kcml.api.target.JsCompileTarget
+import dev.karmakrafts.kcml.api.target.OnlyOn
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.hooks.js.JSHooks
 import org.jetbrains.kotlin.ir.IrElement
@@ -27,10 +30,11 @@ import org.jetbrains.kotlin.ir.backend.js.transformers.irToJs.IrElementToJsExpre
 import org.jetbrains.kotlin.ir.backend.js.utils.JsGenerationContext
 import org.jetbrains.kotlin.js.backend.ast.JsExpression
 
+@OnlyOn(JsCompileTarget::class)
 @OptIn(KCMLHookApi::class)
 @DirectMixin(IrElementToJsExpressionTransformer::class, -999)
 internal class IrElementToJsExpressionTransformerMixin {
-    @Inject(name = "visitComposite", order = Inject.Order.BEFORE)
+    @Inject(name = "visitComposite", order = Order.BEFORE)
     fun visitComposite(
         @Capture(name = "expression") element: IrElement,
         @Capture(name = "data") context: JsGenerationContext,
@@ -40,7 +44,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitVararg", order = Inject.Order.BEFORE)
+    @Inject(name = "visitVararg", order = Order.BEFORE)
     fun visitVararg(
         @Capture(name = "expression") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -50,7 +54,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitExpressionBody", order = Inject.Order.BEFORE)
+    @Inject(name = "visitExpressionBody", order = Order.BEFORE)
     fun visitExpressionBody(
         @Capture(name = "body") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -60,7 +64,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitFunctionExpression", order = Inject.Order.BEFORE)
+    @Inject(name = "visitFunctionExpression", order = Order.BEFORE)
     fun visitFunctionExpression(
         @Capture(name = "expression") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -70,7 +74,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitConst", order = Inject.Order.BEFORE)
+    @Inject(name = "visitConst", order = Order.BEFORE)
     fun visitConst(
         @Capture(name = "expression") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -80,7 +84,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitStringConcatenation", order = Inject.Order.BEFORE)
+    @Inject(name = "visitStringConcatenation", order = Order.BEFORE)
     fun visitStringConcatenation(
         @Capture(name = "expression") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -90,7 +94,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitGetField", order = Inject.Order.BEFORE)
+    @Inject(name = "visitGetField", order = Order.BEFORE)
     fun visitGetField(
         @Capture(name = "expression") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -100,7 +104,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitGetValue", order = Inject.Order.BEFORE)
+    @Inject(name = "visitGetValue", order = Order.BEFORE)
     fun visitGetValue(
         @Capture(name = "expression") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -110,7 +114,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitGetObjectValue", order = Inject.Order.BEFORE)
+    @Inject(name = "visitGetObjectValue", order = Order.BEFORE)
     fun visitGetObjectValue(
         @Capture(name = "expression") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -120,7 +124,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitSetField", order = Inject.Order.BEFORE)
+    @Inject(name = "visitSetField", order = Order.BEFORE)
     fun visitSetField(
         @Capture(name = "expression") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -130,7 +134,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitSetValue", order = Inject.Order.BEFORE)
+    @Inject(name = "visitSetValue", order = Order.BEFORE)
     fun visitSetValue(
         @Capture(name = "expression") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -140,7 +144,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitDelegatingConstructorCall", order = Inject.Order.BEFORE)
+    @Inject(name = "visitDelegatingConstructorCall", order = Order.BEFORE)
     fun visitDelegatingConstructorCall(
         @Capture(name = "expression") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -150,7 +154,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitConstructorCall", order = Inject.Order.BEFORE)
+    @Inject(name = "visitConstructorCall", order = Order.BEFORE)
     fun visitConstructorCall(
         @Capture(name = "expression") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -160,7 +164,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitCall", order = Inject.Order.BEFORE)
+    @Inject(name = "visitCall", order = Order.BEFORE)
     fun visitCall(
         @Capture(name = "expression") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -170,7 +174,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitWhen", order = Inject.Order.BEFORE)
+    @Inject(name = "visitWhen", order = Order.BEFORE)
     fun visitWhen(
         @Capture(name = "expression") element: IrElement,
         @Capture context: JsGenerationContext,
@@ -180,7 +184,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitTypeOperator", order = Inject.Order.BEFORE)
+    @Inject(name = "visitTypeOperator", order = Order.BEFORE)
     fun visitTypeOperator(
         @Capture(name = "expression") element: IrElement,
         @Capture(name = "data") context: JsGenerationContext,
@@ -190,7 +194,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitDynamicMemberExpression", order = Inject.Order.BEFORE)
+    @Inject(name = "visitDynamicMemberExpression", order = Order.BEFORE)
     fun visitDynamicMemberExpression(
         @Capture(name = "expression") element: IrElement,
         @Capture(name = "data") context: JsGenerationContext,
@@ -200,7 +204,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitDynamicOperatorExpression", order = Inject.Order.BEFORE)
+    @Inject(name = "visitDynamicOperatorExpression", order = Order.BEFORE)
     fun visitDynamicOperatorExpression(
         @Capture(name = "expression") element: IrElement,
         @Capture(name = "data") context: JsGenerationContext,
@@ -210,7 +214,7 @@ internal class IrElementToJsExpressionTransformerMixin {
         result.returnFromTarget(expression)
     }
 
-    @Inject(name = "visitRawFunctionReference", order = Inject.Order.BEFORE)
+    @Inject(name = "visitRawFunctionReference", order = Order.BEFORE)
     fun visitRawFunctionReference(
         @Capture(name = "expression") element: IrElement,
         @Capture(name = "data") context: JsGenerationContext,

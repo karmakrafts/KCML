@@ -17,12 +17,13 @@
 package dev.karmakrafts.kcml.plugin
 
 import dev.karmakrafts.kcml.api.InternalKcmlApi
-import dev.karmakrafts.kcml.api.extension.AbstractExtension
-import dev.karmakrafts.kcml.api.extension.ExtensionId
+import dev.karmakrafts.kcml.api.extension.ExtensionDependency
 import dev.karmakrafts.kcml.api.extension.llvm.LateNativeExtension
 import dev.karmakrafts.kcml.api.plugin.CompilerPlugin
 import dev.karmakrafts.kcml.api.plugin.InitializationContext
 import dev.karmakrafts.kcml.api.plugin.Plugin
+import dev.karmakrafts.kcml.api.plugin.findPlugin
+import dev.karmakrafts.kcml.api.plugin.getPlugin
 import dev.karmakrafts.kcml.hooks.CommonHooks
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.util.kcmlCompileTarget
@@ -41,6 +42,7 @@ import java.util.jar.JarOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -51,8 +53,10 @@ class LifecycleTestPlugin : CompilerPlugin {
     }
 }
 
-@ExtensionId("lifecycle_test_extension")
-private class LifecycleTestExtension : AbstractExtension(), LateNativeExtension
+private class LifecycleTestExtension : LateNativeExtension {
+    override val id: String = "lifecycle_test_extension"
+    override val dependencies: List<ExtensionDependency> = emptyList()
+}
 
 @OptIn(KCMLHookApi::class, Internals::class, InternalKcmlApi::class)
 class PluginLoaderLifecycleTest {
@@ -196,6 +200,7 @@ class PluginLoaderLifecycleTest {
             CommonHooks.onExecImpl(compiler, K2JVMCompilerArguments())
             PluginLoaderImpl.loadAndInvokeStandalone(jvmCompilerConfiguration(), urls)
             val first = PluginLoaderImpl.getPlugin("lifecycle_test_plugin")
+            assertSame<CompilerPlugin>(first, PluginLoaderImpl.getPlugin<LifecycleTestPlugin>())
             val firstIpm = PluginLoaderImpl.getIpm("lifecycle_test_plugin")
             val firstExtension = PluginLoaderImpl.extensionDispatcher.lateNativeExtensions.single().second
             assertEquals(listOf("lifecycle_test_plugin"), PluginLoaderImpl.allPluginsSorted())
@@ -208,6 +213,7 @@ class PluginLoaderLifecycleTest {
 
             CommonHooks.onExecImpl(compiler, K2JVMCompilerArguments())
             PluginLoaderImpl.loadAndInvokeStandalone(CompilerConfiguration(), emptyList())
+            assertNull(PluginLoaderImpl.findPlugin<LifecycleTestPlugin>())
             assertTrue(PluginLoaderImpl.allPluginsSorted().isEmpty())
             assertTrue(PluginLoaderImpl.extensionDispatcher.lateNativeExtensions.isEmpty())
         }

@@ -17,11 +17,13 @@
 package dev.karmakrafts.kcml.backend.wasm
 
 import dev.karmakrafts.kcml.api.backend.wasm.LateWasmBackend
+import dev.karmakrafts.kcml.api.config.CompilerConfig
 import dev.karmakrafts.kcml.api.log.Logger
 import dev.karmakrafts.kcml.api.log.LoggerFactory
 import dev.karmakrafts.kcml.api.plugin.PluginLoader
 import dev.karmakrafts.kcml.api.target.OnlyOn
 import dev.karmakrafts.kcml.api.target.WasmCompileTarget
+import dev.karmakrafts.kcml.config.K2CompilerConfig
 import dev.karmakrafts.kcml.log.MessageCollectorLoggerFactory
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
 import org.jetbrains.kotlin.backend.wasm.WasmBackendContext
@@ -38,7 +40,10 @@ internal class LateWasmBackendImpl(
     override val declarationContext: WasmDeclarationCodegenContext?,
     override val loader: PluginLoader
 ) : LateWasmBackend {
-    override val compileTarget: WasmCompileTarget by lazy { PluginLoaderImpl.getCompileTarget(config) as WasmCompileTarget }
+    override val config: CompilerConfig = K2CompilerConfig(context.configuration)
+    override val compileTarget: WasmCompileTarget by lazy {
+        PluginLoaderImpl.getCompileTarget(context.configuration) as WasmCompileTarget
+    }
 
     @OptIn(MessageCollectorAccess::class)
     override val loggerFactory: LoggerFactory by lazy {

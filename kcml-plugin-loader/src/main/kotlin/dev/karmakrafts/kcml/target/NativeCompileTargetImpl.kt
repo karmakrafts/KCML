@@ -17,9 +17,9 @@
 package dev.karmakrafts.kcml.target
 
 import dev.karmakrafts.kcml.api.target.NativeCompileTarget
-import org.jetbrains.kotlin.konan.target.KonanTarget
+import dev.karmakrafts.kcml.api.target.NativePlatform
 
 internal data class NativeCompileTargetImpl( // @formatter:off
-    override val konanTarget: KonanTarget,
-    override val name: String = konanTarget.name
+    override val platform: NativePlatform,
+    override val name: String = platform.name
 ) : NativeCompileTarget // @formatter:on

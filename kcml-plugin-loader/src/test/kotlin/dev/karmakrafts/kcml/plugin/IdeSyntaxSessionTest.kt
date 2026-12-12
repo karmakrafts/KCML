@@ -18,8 +18,7 @@ package dev.karmakrafts.kcml.plugin
 
 import dev.karmakrafts.kcml.api.ExperimentalKcmlApi
 import dev.karmakrafts.kcml.api.InternalKcmlApi
-import dev.karmakrafts.kcml.api.extension.AbstractExtension
-import dev.karmakrafts.kcml.api.extension.ExtensionId
+import dev.karmakrafts.kcml.api.extension.ExtensionDependency
 import dev.karmakrafts.kcml.api.extension.syntax.Completion
 import dev.karmakrafts.kcml.api.extension.syntax.Inspection
 import dev.karmakrafts.kcml.api.extension.syntax.InspectionMode
@@ -37,16 +36,21 @@ import org.jetbrains.kotlin.cli.extensionsStorage
 import org.jetbrains.kotlin.cli.jvm.compiler.EnvironmentConfigFiles
 import org.jetbrains.kotlin.cli.jvm.compiler.KotlinCoreEnvironment
 import org.jetbrains.kotlin.cli.jvm.compiler.setupIdeaStandaloneExecution
-import org.jetbrains.kotlin.com.intellij.lexer.Lexer
+import dev.karmakrafts.kcml.api.psi.PsiApi
+import dev.karmakrafts.kcml.api.psi.PsiLexer
+import dev.karmakrafts.kcml.api.psi.PsiTextRange
+import dev.karmakrafts.kcml.api.psi.element.PsiFile
+import dev.karmakrafts.kcml.api.psi.element.PsiNamedElement
+import dev.karmakrafts.kcml.api.psi.element.children
+import dev.karmakrafts.kcml.psi.k2.element.asKcmlPsiElement
+import dev.karmakrafts.kcml.psi.k2.element.asK2PsiElement
 import org.jetbrains.kotlin.com.intellij.openapi.application.ApplicationManager
 import org.jetbrains.kotlin.com.intellij.openapi.util.Disposer
-import org.jetbrains.kotlin.com.intellij.openapi.util.TextRange
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar.ExtensionStorage
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.CompilerConfiguration.Internals
 import org.jetbrains.kotlin.lexer.KotlinLexer
-import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import java.net.URLClassLoader
@@ -73,43 +77,44 @@ class IdeSyntaxTestPlugin : CompilerPlugin {
 }
 
 @OptIn(ExperimentalKcmlApi::class)
-@ExtensionId("syntax")
-private class IdeSyntaxTestExtension : AbstractExtension(), SyntaxExtension {
-    override fun createLexer(delegate: Lexer, frontend: SyntaxFrontend): Lexer {
+private class IdeSyntaxTestExtension : SyntaxExtension {
+    override val id: String = "syntax"
+    override val dependencies: List<ExtensionDependency> = emptyList()
+    override fun createLexer(delegate: PsiLexer, frontend: SyntaxFrontend): PsiLexer {
         assertEquals("ide_syntax_test", frontend.pluginId)
         assertSame(IdeCompileTargetImpl, frontend.compileTarget)
         assertTrue(frontend.loader.getPlugin(frontend.pluginId) is IdeSyntaxTestPlugin)
         return delegate
     }
 
-    override fun complete(file: KtFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion>? {
+    override fun complete(file: PsiFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion>? {
         assertEquals("ide_syntax_test", frontend.pluginId)
         assertSame(IdeCompileTargetImpl, frontend.compileTarget)
         assertTrue(frontend.loader.getPlugin(frontend.pluginId) is IdeSyntaxTestPlugin)
         assertEquals("val value = 0", file.text)
         if (offset == 0) return null
-        assertEquals(file.textLength, offset)
-        return if (smart) emptyList() else listOf(Completion("custom", "custom()", "()", "Unit", file.declarations.single()))
+        assertEquals(file.text.length, offset)
+        return if (smart) emptyList() else listOf(Completion("custom", "custom()", "()", "Unit", file.children().filterIsInstance<PsiNamedElement>().single()))
     }
 
-    override fun inspectionRules(file: KtFile, frontend: SyntaxFrontend): List<InspectionRule> {
+    override fun inspectionRules(file: PsiFile, frontend: SyntaxFrontend): List<InspectionRule> {
         assertEquals("ide_syntax_test", frontend.pluginId)
         assertSame(IdeCompileTargetImpl, frontend.compileTarget)
         assertTrue(frontend.loader.getPlugin(frontend.pluginId) is IdeSyntaxTestPlugin)
         assertEquals("val value = 0", file.text)
-        val node = file.declarations.single() as KtProperty
-        return listOf(InspectionRule(node.nameIdentifier!!), InspectionRule(node.initializer!!, InspectionMode.SUPPRESS))
+        val node = file.children().filterIsInstance<PsiNamedElement>().single()
+        return listOf(InspectionRule(node.nameIdentifier!!), InspectionRule(node.children().single { it.type == PsiApi.builtinElementTypes.integerConstant }, InspectionMode.SUPPRESS))
     }
 
-    override fun inspect(file: KtFile, frontend: SyntaxFrontend): List<Inspection> {
+    override fun inspect(file: PsiFile, frontend: SyntaxFrontend): List<Inspection> {
         assertEquals("ide_syntax_test", frontend.pluginId)
         assertSame(IdeCompileTargetImpl, frontend.compileTarget)
         assertTrue(frontend.loader.getPlugin(frontend.pluginId) is IdeSyntaxTestPlugin)
         assertEquals("val value = 0", file.text)
-        val node = file.declarations.single() as KtProperty
+        val node = file.children().filterIsInstance<PsiNamedElement>().single()
         return listOf(
             Inspection(node.nameIdentifier!!, "Prefer foo", InspectionSeverity.ERROR),
-            Inspection(node.initializer!!, "Prefer one")
+            Inspection(node.children().single { it.type == PsiApi.builtinElementTypes.integerConstant }, "Prefer one")
         )
     }
 }
@@ -169,29 +174,31 @@ class IdeSyntaxSessionTest {
                     assertNull(session.complete(file, 0, false))
                     assertEquals(emptyList(), session.complete(file, file.textLength, true))
                     assertEquals(
-                        listOf(Completion("custom", "custom()", "()", "Unit", node)),
+                        listOf(Completion("custom", "custom()", "()", "Unit", node.asKcmlPsiElement())),
                         session.complete(file, file.textLength, false)
                     )
                     assertEquals(
                         listOf(
-                            InspectionRule(node.nameIdentifier!!),
-                            InspectionRule(node.initializer!!, InspectionMode.SUPPRESS)
+                            InspectionRule(node.nameIdentifier!!.asKcmlPsiElement()),
+                            InspectionRule(node.initializer!!.asKcmlPsiElement(), InspectionMode.SUPPRESS)
                         ),
                         session.inspectionRules(file)
                     )
                     assertEquals(
                         listOf(
-                            Inspection(node.nameIdentifier!!, "Prefer foo", InspectionSeverity.ERROR),
-                            Inspection(node.initializer!!, "Prefer one")
+                            Inspection(node.nameIdentifier!!.asKcmlPsiElement(), "Prefer foo", InspectionSeverity.ERROR),
+                            Inspection(node.initializer!!.asKcmlPsiElement(), "Prefer one")
                         ),
                         session.inspect(file)
                     )
-                    val ranges = listOf(TextRange(4, 9), TextRange(12, 13))
+                    val ranges = listOf(PsiTextRange(4, 9), PsiTextRange(12, 13))
                     assertEquals(ranges, session.inspectionRules(file).map { it.range })
                     assertEquals(ranges, session.inspect(file).map { it.range })
-                    assertSame(node, session.complete(file, file.textLength, false)!!.single().element)
-                    assertSame(node.nameIdentifier, session.inspectionRules(file).first().element)
-                    assertSame<org.jetbrains.kotlin.com.intellij.psi.PsiElement?>(node.initializer, session.inspect(file).last().element)
+                    assertSame(node, session.complete(file, file.textLength, false)!!.single().element?.asK2PsiElement())
+                    assertSame(node.nameIdentifier, session.inspectionRules(file).first().element.asK2PsiElement())
+                    assertSame<org.jetbrains.kotlin.com.intellij.psi.PsiElement?>(
+                        node.initializer, session.inspect(file).last().element.asK2PsiElement()
+                    )
                     assertEquals("val value = 0", file.text)
                     assertEquals(workerPlugins, PluginLoaderImpl.allPlugins())
                     assertEquals(workerExtensionIds, PluginLoaderImpl.syntaxAdapterOrNull?.extensionIds.orEmpty())

@@ -114,13 +114,12 @@ tasks {
     val createVersionFile = register("createVersionFile") {
         group = "build"
         description = "Generate the version file embedded in the finished plugin JAR"
-        val legacyPath = layout.buildDirectory.asFile.get().toPath() / "generated" / "kcml.version"
         outputs.file(
-            layout.buildDirectory.asFile.get().toPath() / "generated" / "dev" / "karmakrafts" / "kcml" / "gradle" / "kcml.version"
+            layout.buildDirectory.asFile.get()
+                .toPath() / "generated" / "dev" / "karmakrafts" / "kcml" / "gradle" / "kcml.version"
         )
         inputs.property("version", version)
         doFirst {
-            legacyPath.deleteIfExists()
             val path = outputs.files.singleFile.toPath()
             path.deleteIfExists()
             path.parent.createDirectories()
@@ -189,7 +188,13 @@ publishing {
                         val name = it.name()
                         name == "artifactId" || (name is groovy.namespace.QName && name.localPart == "artifactId")
                     }?.text()
-                    artifactId in setOf("kcml-agent-protocol", "kcml-target-protocol", "kcml-gradle-api", "kcml-hacks", "asm")
+                    artifactId in setOf(
+                        "kcml-agent-protocol",
+                        "kcml-target-protocol",
+                        "kcml-gradle-api",
+                        "kcml-hacks",
+                        "asm"
+                    )
                 }?.forEach { dependenciesNode.remove(it) }
             }
         }

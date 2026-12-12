@@ -17,11 +17,13 @@
 package dev.karmakrafts.kcml.backend.llvm
 
 import dev.karmakrafts.kcml.api.backend.llvm.LateNativeBackend
+import dev.karmakrafts.kcml.api.config.CompilerConfig
 import dev.karmakrafts.kcml.api.log.Logger
 import dev.karmakrafts.kcml.api.log.LoggerFactory
 import dev.karmakrafts.kcml.api.plugin.PluginLoader
 import dev.karmakrafts.kcml.api.target.NativeCompileTarget
 import dev.karmakrafts.kcml.api.target.OnlyOn
+import dev.karmakrafts.kcml.config.K2CompilerConfig
 import dev.karmakrafts.kcml.hooks.llvm.NativeGenerationStateView
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -29,15 +31,11 @@ import llvm.LLVMContextRef
 import llvm.LLVMModuleRef
 import org.jetbrains.kotlin.backend.konan.NativeSecondStageCompilationConfig
 import org.jetbrains.kotlin.backend.konan.driver.NativePhaseContext
-import org.jetbrains.kotlin.backend.konan.ir.BackendNativeSymbols
-import org.jetbrains.kotlin.ir.IrBuiltIns
 
 @OnlyOn(NativeCompileTarget::class)
 @OptIn(ExperimentalForeignApi::class)
 internal data class LateNativeBackendImpl(
     override val pluginId: String,
-    override val irBuiltIns: IrBuiltIns,
-    override val symbols: BackendNativeSymbols,
     override val phaseContext: NativePhaseContext,
     override val secondStageConfig: NativeSecondStageCompilationConfig,
     override val llvmContext: LLVMContextRef,
@@ -53,8 +51,6 @@ internal data class LateNativeBackendImpl(
             loader: PluginLoader
         ): LateNativeBackendImpl = LateNativeBackendImpl( // @formatter:on
             pluginId = pluginId,
-            irBuiltIns = stateView.irBuiltIns,
-            symbols = stateView.symbols,
             phaseContext = stateView.phaseContext,
             secondStageConfig = stateView.secondStageConfig,
             llvmContext = stateView.llvmContext,
@@ -65,7 +61,9 @@ internal data class LateNativeBackendImpl(
         )
     }
 
+    override val config: CompilerConfig = K2CompilerConfig(nativeConfig.configuration)
+
     override val compileTarget: NativeCompileTarget by lazy {
-        PluginLoaderImpl.getCompileTarget(config) as NativeCompileTarget
+        PluginLoaderImpl.getCompileTarget(nativeConfig.configuration) as NativeCompileTarget
     }
 }

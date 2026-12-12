@@ -24,10 +24,12 @@ import dev.karmakrafts.kcml.agent.proto.io.AgentPacketWriter
 import dev.karmakrafts.kcml.api.backend.IrBackend
 import dev.karmakrafts.kcml.api.backend.jvm.JvmCodeGenerator
 import dev.karmakrafts.kcml.api.backend.jvm.LateJvmBackend
-import dev.karmakrafts.kcml.api.extension.AbstractExtension
-import dev.karmakrafts.kcml.api.extension.ExtensionId
+import dev.karmakrafts.kcml.api.config.CompilerConfigKey
+import dev.karmakrafts.kcml.api.extension.ExtensionDependency
 import dev.karmakrafts.kcml.api.extension.IrExtension
 import dev.karmakrafts.kcml.api.extension.jvm.JvmCodeGenerationExtension
+import dev.karmakrafts.kcml.api.ir.element.IrElement
+import dev.karmakrafts.kcml.api.ir.element.IrModule
 import dev.karmakrafts.kcml.api.plugin.CompilerPlugin
 import dev.karmakrafts.kcml.api.plugin.InitializationContext
 import dev.karmakrafts.kcml.api.plugin.Plugin
@@ -38,8 +40,8 @@ import dev.karmakrafts.kcml.api.target.CompileTargetRegistry
 import dev.karmakrafts.kcml.api.target.CompileTargetType
 import dev.karmakrafts.kcml.api.target.JvmCompileTarget
 import dev.karmakrafts.kcml.api.target.NativeCompileTarget
+import dev.karmakrafts.kcml.api.target.NativePlatform
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
-import dev.karmakrafts.kcml.target.KonanTargets
 import dev.karmakrafts.kcml.util.kcmlCompileTarget
 import org.jetbrains.kotlin.backend.jvm.codegen.PromisedValue
 import org.jetbrains.kotlin.cli.common.ExitCode
@@ -50,9 +52,6 @@ import org.jetbrains.kotlin.compiler.plugin.CommandLineProcessor
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.jetbrains.kotlin.config.CompilerConfiguration
-import org.jetbrains.kotlin.config.CompilerConfigurationKey
-import org.jetbrains.kotlin.ir.IrElement
-import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.konan.config.NativeConfigurationKeys
 import org.jetbrains.kotlin.konan.config.konanTarget
 import org.jetbrains.kotlin.konan.target.Architecture
@@ -92,7 +91,7 @@ import kotlin.test.assertTrue
 @Plugin("early_options_test")
 class EarlyOptionsTestPlugin : CompilerPlugin {
     companion object {
-        val key: CompilerConfigurationKey<Int> = CompilerConfigurationKey.create("early_options_testValue")
+        val key: CompilerConfigKey<Int> = CompilerConfigKey.createForPlugin("early_options_test", "value")
     }
 
     var creationCount: Int = 0
@@ -101,6 +100,7 @@ class EarlyOptionsTestPlugin : CompilerPlugin {
     lateinit var preInitTarget: CompileTarget
     lateinit var initTarget: CompileTarget
     var initializedValue: Int? = null
+    var parsedValue: Int? = null
     var irCount: Int = 0
     var lateInitCount: Int = 0
     var generatedElementCount: Int = 0
@@ -120,8 +120,11 @@ class EarlyOptionsTestPlugin : CompilerPlugin {
                     else -> object : NativeCompileTarget {
                         override val name: String = "Custom Native"
                         override val type: CompileTargetType = targetType
-                        override val konanTarget: KonanTarget =
-                            KonanTargets.create("kcml_custom_linux_x64", Family.LINUX, Architecture.X64)
+                        override val platform = NativePlatform(
+                            "kcml_custom_linux_x64",
+                            NativePlatform.Family("LINUX", "kexe", "lib", "so", "lib", "a"),
+                            NativePlatform.Architecture("X64", 64)
+                        )
                     }
                 }.also { factoryTarget = it }
             })
@@ -131,7 +134,10 @@ class EarlyOptionsTestPlugin : CompilerPlugin {
     override fun preInit(context: PreInitializationContext) {
         ++preInitCount
         preInitTarget = context.compileTarget
-        context.addOption("value", "<int>", "A contributed option") { value, config -> config.put(key, value.toInt()) }
+        context.addOption("value", "<int>", "A contributed option") { value, config ->
+            config.put(key, value.toInt())
+            parsedValue = config[key]
+        }
     }
 
     override fun init(context: InitializationContext) {
@@ -141,9 +147,10 @@ class EarlyOptionsTestPlugin : CompilerPlugin {
     }
 }
 
-@ExtensionId("early_jvm_test")
-private class EarlyJvmTestExtension(private val plugin: EarlyOptionsTestPlugin) : AbstractExtension(), JvmCodeGenerationExtension,
+private class EarlyJvmTestExtension(private val plugin: EarlyOptionsTestPlugin) : JvmCodeGenerationExtension,
     IrExtension {
+    override val id: String = "early_jvm_test"
+    override val dependencies: List<ExtensionDependency> = emptyList()
     private fun assertCompileTarget(target: CompileTarget) {
         assertSame(plugin.initTarget, target)
         assertEquals("Custom Android", target.name)
@@ -151,7 +158,7 @@ private class EarlyJvmTestExtension(private val plugin: EarlyOptionsTestPlugin) 
         assertEquals(1, plugin.creationCount)
     }
 
-    override fun process(module: IrModuleFragment, backend: IrBackend) {
+    override fun process(module: IrModule, backend: IrBackend) {
         assertCompileTarget(backend.compileTarget)
         ++plugin.irCount
     }
@@ -282,13 +289,12 @@ object EarlyBootstrapProcess {
         path.toString()
     }
 
-    @Suppress("DEPRECATION")
     private fun assertNativeMetadata(target: CompileTarget) {
         assertEquals("Custom Native", target.name)
         assertEquals(setOf("custom_native"), target.type.aliases)
         val native = target as NativeCompileTarget
-        assertEquals(NATIVE_TARGET, native.konanTarget.name)
-        with(native.konanTarget.family) {
+        assertEquals(NATIVE_TARGET, native.platform.name)
+        with(assertNotNull(native.platform.family)) {
             assertEquals(NATIVE_FAMILY, name)
             assertEquals(".bin", exeSuffix)
             assertEquals("lib", dynamicPrefix)
@@ -296,12 +302,12 @@ object EarlyBootstrapProcess {
             assertEquals("lib", staticPrefix)
             assertEquals(".a", staticSuffix)
         }
-        assertEquals(NATIVE_ARCHITECTURE, native.konanTarget.architecture.name)
-        assertEquals(64, native.konanTarget.architecture.bitness)
-        assertEquals(BinaryFormat.ELF, native.konanTarget.binaryFormat())
-        assertEquals(64, native.konanTarget.pointerBits())
-        assertFalse(native.konanTarget.supports64BitAtomics())
-        assertFalse(native.konanTarget.supportsUnalignedAccess())
+        assertEquals(NativePlatform.Architecture(NATIVE_ARCHITECTURE, 64), native.platform.architecture)
+        val konanTarget = HostManager().targetByName(native.platform.name)
+        assertEquals(BinaryFormat.ELF, konanTarget.binaryFormat())
+        assertEquals(64, konanTarget.pointerBits())
+        assertFalse(konanTarget.supports64BitAtomics())
+        assertFalse(konanTarget.supportsUnalignedAccess())
         with(assertNotNull(native.architecture)) {
             assertEquals(TARGET_TRIPLE, targetTriple)
             assertEquals("x86-64", cpu)
@@ -373,13 +379,13 @@ object EarlyBootstrapProcess {
                 assertNotSame(previous?.preInitTarget, plugin.preInitTarget)
                 assertEquals(1, plugin.preInitCount)
                 assertEquals(1, plugin.creationCount)
-                assertEquals(value, config[EarlyOptionsTestPlugin.key])
+                assertEquals(value, plugin.parsedValue)
                 assertEquals(null, plugin.initializedValue)
                 assertSame(plugin.factoryTarget.type, plugin.preInitTarget.type)
                 if (metadata != null) {
                     assertNativeMetadata(plugin.preInitTarget)
                     assertNotSame(plugin.factoryTarget, plugin.preInitTarget)
-                    assertEquals("kcml_custom_linux_x64", (plugin.factoryTarget as NativeCompileTarget).konanTarget.name)
+                    assertEquals("kcml_custom_linux_x64", (plugin.factoryTarget as NativeCompileTarget).platform.name)
                     val overrides = assertNotNull(config[NativeConfigurationKeys.OVERRIDE_KONAN_PROPERTIES])
                     assertEquals(
                         mapOf(
@@ -390,7 +396,7 @@ object EarlyBootstrapProcess {
                             "clangFlags.$NATIVE_TARGET" to "-DKCML_BOOTSTRAP_NATIVE=1"
                         ), overrides
                     )
-                    val target = (plugin.preInitTarget as NativeCompileTarget).konanTarget
+                    val target = HostManager().targetByName((plugin.preInitTarget as NativeCompileTarget).platform.name)
                     val configurables = loadConfigurables(target, Properties().apply { putAll(overrides) }, null)
                     assertSame(target, configurables.target)
                     assertEquals(TARGET_TRIPLE, configurables.targetTriple.toString())
@@ -422,13 +428,14 @@ object EarlyBootstrapProcess {
                 assertEquals(1, plugin.creationCount)
                 assertHostUnchanged()
                 if (alias == "custom_native") {
-                    val target = (plugin.initTarget as NativeCompileTarget).konanTarget
+                    val native = plugin.initTarget as NativeCompileTarget
+                    val target = HostManager().targetByName(native.platform.name)
                     if (metadata != null) assertNativeMetadata(plugin.initTarget)
                     else {
                         assertEquals("kcml_custom_linux_x64", target.name)
                         assertSame(Family.LINUX, target.family)
                         assertSame(Architecture.X64, target.architecture)
-                        assertEquals(null, (plugin.initTarget as NativeCompileTarget).architecture)
+                        assertEquals(null, native.architecture)
                         assertFalse(NATIVE_TARGET in HostManager().targets)
                     }
                     assertEquals(target.name, config.konanTarget)
@@ -463,8 +470,12 @@ object EarlyBootstrapProcess {
                     assertEquals(1, standalonePlugin.creationCount)
                     assertEquals(value, standalonePlugin.initializedValue)
                     assertSame(standalonePlugin.preInitTarget, standaloneTarget)
-                    assertEquals(standaloneTarget.konanTarget.name, standaloneConfig.konanTarget)
-                    assertSame(standaloneTarget.konanTarget, HostManager().targetManager(standaloneConfig.konanTarget).target)
+                    assertEquals(standaloneTarget.platform.name, standaloneConfig.konanTarget)
+                    val standaloneHost = HostManager()
+                    assertSame(
+                        standaloneHost.targetByName(standaloneTarget.platform.name),
+                        standaloneHost.targetManager(standaloneConfig.konanTarget).target
+                    )
                 }
                 else {
                     assertEquals("Custom Android", plugin.initTarget.name)

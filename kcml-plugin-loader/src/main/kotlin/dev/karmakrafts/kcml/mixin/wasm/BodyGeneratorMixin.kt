@@ -19,9 +19,12 @@ package dev.karmakrafts.kcml.mixin.wasm
 import dev.karmakrafts.kcml.api.mixin.Capture
 import dev.karmakrafts.kcml.api.mixin.DirectMixin
 import dev.karmakrafts.kcml.api.mixin.Inject
+import dev.karmakrafts.kcml.api.mixin.Inject.Order
 import dev.karmakrafts.kcml.api.mixin.ReturnContext
 import dev.karmakrafts.kcml.api.mixin.ThisAware
 import dev.karmakrafts.kcml.api.mixin.returnFromTarget
+import dev.karmakrafts.kcml.api.target.OnlyOn
+import dev.karmakrafts.kcml.api.target.WasmCompileTarget
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.hooks.wasm.WASMHooks
 import org.jetbrains.kotlin.backend.wasm.ir2wasm.BodyGenerator
@@ -29,20 +32,21 @@ import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 
+@OnlyOn(WasmCompileTarget::class)
 @OptIn(KCMLHookApi::class)
 @DirectMixin(BodyGenerator::class, -999)
 internal class BodyGeneratorMixin : ThisAware<BodyGenerator> {
-    @Inject(name = $$"generateExpression$org_jetbrains_kotlin_backend_wasm", order = Inject.Order.BEFORE)
+    @Inject(name = $$"generateExpression$org_jetbrains_kotlin_backend_wasm", order = Order.BEFORE)
     fun generateExpression(@Capture expression: IrExpression, returnContext: ReturnContext<Unit>) {
         if (WASMHooks.onGenerateElement(expression, getThis())) returnContext.returnFromTarget()
     }
 
-    @Inject(name = "visitVariable", order = Inject.Order.BEFORE)
+    @Inject(name = "visitVariable", order = Order.BEFORE)
     fun visitVariable(@Capture declaration: IrVariable, returnContext: ReturnContext<Unit>) {
         if (WASMHooks.onGenerateElement(declaration, getThis())) returnContext.returnFromTarget()
     }
 
-    @Inject(name = "visitBlockBody", order = Inject.Order.BEFORE)
+    @Inject(name = "visitBlockBody", order = Order.BEFORE)
     fun visitBlockBody(@Capture body: IrBlockBody, returnContext: ReturnContext<Unit>) {
         if (WASMHooks.onGenerateElement(body, getThis())) returnContext.returnFromTarget()
     }

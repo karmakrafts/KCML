@@ -18,25 +18,33 @@ package dev.karmakrafts.kcml.backend.js
 
 import dev.karmakrafts.kcml.api.backend.js.JsCodeGenerator
 import dev.karmakrafts.kcml.api.backend.js.LateJsBackend
+import dev.karmakrafts.kcml.api.ir.element.IrExpression
+import dev.karmakrafts.kcml.api.ir.element.IrFunction
+import dev.karmakrafts.kcml.api.ir.element.IrStatement
 import dev.karmakrafts.kcml.api.target.JsCompileTarget
 import dev.karmakrafts.kcml.api.target.OnlyOn
-import org.jetbrains.kotlin.ir.IrStatement
+import dev.karmakrafts.kcml.ir.k2.element.asK2IrElement
+import dev.karmakrafts.kcml.ir.k2.element.asKcmlIrElement
 import org.jetbrains.kotlin.ir.backend.js.transformers.irToJs.IrElementToJsExpressionTransformer
 import org.jetbrains.kotlin.ir.backend.js.transformers.irToJs.IrElementToJsStatementTransformer
 import org.jetbrains.kotlin.ir.backend.js.utils.JsGenerationContext
-import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.IrStatement as K2Statement
+import org.jetbrains.kotlin.ir.expressions.IrExpression as K2Expression
 import org.jetbrains.kotlin.js.backend.ast.JsExpression
 import org.jetbrains.kotlin.js.backend.ast.JsStatement
 
 @OnlyOn(JsCompileTarget::class)
 internal class JsCodeGeneratorImpl(
-    override val backend: LateJsBackend, override val context: JsGenerationContext
+    override val backend: LateJsBackend, private val context: JsGenerationContext
 ) : JsCodeGenerator {
+    override val currentFunction: IrFunction?
+        get() = context.currentFunction?.asKcmlIrElement(context.staticContext.backendContext.irBuiltIns) as IrFunction?
+
     override fun generateExpression(expression: IrExpression): JsExpression {
-        return expression.accept(IrElementToJsExpressionTransformer(), context)
+        return (expression.asK2IrElement() as K2Expression).accept(IrElementToJsExpressionTransformer(), context)
     }
 
     override fun generateStatement(statement: IrStatement): JsStatement {
-        return statement.accept(IrElementToJsStatementTransformer(), context)
+        return (statement.asK2IrElement() as K2Statement).accept(IrElementToJsStatementTransformer(), context)
     }
 }

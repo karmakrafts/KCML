@@ -17,10 +17,6 @@
 package dev.karmakrafts.kcml.log
 
 import dev.karmakrafts.kcml.api.log.Logger
-import dev.karmakrafts.kcml.api.util.error
-import dev.karmakrafts.kcml.api.util.info
-import dev.karmakrafts.kcml.api.util.verbose
-import dev.karmakrafts.kcml.api.util.warn
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 
 internal class MessageCollectorLogger( // @formatter:off

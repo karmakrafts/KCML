@@ -19,9 +19,14 @@ package dev.karmakrafts.kcml.backend.llvm
 import dev.karmakrafts.kcml.api.backend.llvm.LateNativeBackend
 import dev.karmakrafts.kcml.api.backend.llvm.NativeCodeGenerator
 import dev.karmakrafts.kcml.api.backend.llvm.NativeTypes
+import dev.karmakrafts.kcml.api.ir.element.IrFunction
+import dev.karmakrafts.kcml.api.ir.element.IrFunctionAccess
+import dev.karmakrafts.kcml.api.ir.element.IrType
 import dev.karmakrafts.kcml.api.target.NativeCompileTarget
 import dev.karmakrafts.kcml.api.target.OnlyOn
 import dev.karmakrafts.kcml.hooks.llvm.CodeGeneratorVisitorView
+import dev.karmakrafts.kcml.ir.k2.element.asK2IrElement
+import dev.karmakrafts.kcml.ir.k2.element.asK2IrType
 import kotlinx.cinterop.ExperimentalForeignApi
 import llvm.LLVMBuilderRef
 import llvm.LLVMTypeRef
@@ -29,13 +34,13 @@ import llvm.LLVMValueRef
 import org.jetbrains.kotlin.backend.konan.llvm.LlvmCallable
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrFunctionAccessExpression
-import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.IrType as K2IrType
 
 @OnlyOn(NativeCompileTarget::class)
 @OptIn(ExperimentalForeignApi::class)
 internal class NativeCodeGeneratorImpl( // @formatter:off
     private val tryMaterializeFunctionCallback: (IrSimpleFunction) -> LlvmCallable?,
-    private val tryMaterializeTypeCallback: (IrType) -> LLVMTypeRef?,
+    private val tryMaterializeTypeCallback: (K2IrType) -> LLVMTypeRef?,
     private val evaluateExplicitArgsCallback: (IrFunctionAccessExpression) -> List<LLVMValueRef>,
     override val backend: LateNativeBackend,
     override val unitInstance: LLVMValueRef,
@@ -59,15 +64,16 @@ internal class NativeCodeGeneratorImpl( // @formatter:off
     override val functionBuilder: LLVMBuilderRef
         get() = functionBuilderGetter()
 
-    override fun evaluateExplicitArgs(expression: IrFunctionAccessExpression): List<LLVMValueRef> {
-        return evaluateExplicitArgsCallback(expression)
+    override fun evaluateExplicitArgs(expression: IrFunctionAccess): List<LLVMValueRef> {
+        return evaluateExplicitArgsCallback(expression.asK2IrElement() as IrFunctionAccessExpression)
     }
 
-    override fun tryMaterializeFunction(function: IrSimpleFunction): LlvmCallable? {
-        return tryMaterializeFunctionCallback(function)
+    override fun tryMaterializeFunction(function: IrFunction): LlvmCallable? {
+        val simpleFunction = function.asK2IrElement() as? IrSimpleFunction ?: return null
+        return tryMaterializeFunctionCallback(simpleFunction)
     }
 
     override fun tryMaterializeType(type: IrType): LLVMTypeRef? {
-        return tryMaterializeTypeCallback(type)
+        return tryMaterializeTypeCallback(type.asK2IrType())
     }
 }

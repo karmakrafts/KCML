@@ -20,8 +20,19 @@ import dev.karmakrafts.kcml.api.extension.FirExtension
 import dev.karmakrafts.kcml.api.frontend.FirFrontend
 import dev.karmakrafts.kcml.api.log.LoggerFactory
 import dev.karmakrafts.kcml.api.plugin.PluginLoader
+import dev.karmakrafts.kcml.fir.k2.K2FirApi
+import dev.karmakrafts.kcml.fir.k2.asK2CallableId
+import dev.karmakrafts.kcml.fir.k2.asK2ClassId
+import dev.karmakrafts.kcml.fir.k2.asK2FirName
+import dev.karmakrafts.kcml.fir.k2.asKcmlFirCallableIdOrNull
+import dev.karmakrafts.kcml.fir.k2.asKcmlFirClassId
+import dev.karmakrafts.kcml.fir.k2.asKcmlFirMemberGenerationContext
+import dev.karmakrafts.kcml.fir.k2.asKcmlFirNestedClassGenerationContext
+import dev.karmakrafts.kcml.fir.k2.symbol.asK2FirSymbol
+import dev.karmakrafts.kcml.fir.k2.symbol.asKcmlFirSymbol
 import dev.karmakrafts.kcml.frontend.FirFrontendImpl
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
+import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
@@ -45,16 +56,17 @@ internal class FirExtensionAdapter( // @formatter:off
     session: FirSession,
     val extensions: List<Pair<String, FirExtension>>
 ) : FirDeclarationGenerationExtension(session) { // @formatter:on
+    private object DeclarationKey : GeneratedDeclarationKey()
+
+    private val fir = K2FirApi(this, DeclarationKey)
     init {
         loader.logger.info("Initializing FIR extension adapter")
     }
 
-    private fun createFrontend(pluginId: String, session: FirSession): FirFrontend {
+    private fun createFrontend(pluginId: String): FirFrontend {
         val logger = loggerFactory.getForPlugin(pluginId)
         return FirFrontendImpl( // @formatter:off
             pluginId = pluginId,
-            session = session,
-            config = config,
             loggerFactory = loggerFactory,
             logger = logger,
             loader = loader,
@@ -63,9 +75,10 @@ internal class FirExtensionAdapter( // @formatter:off
     }
 
     override fun generateConstructors(context: MemberGenerationContext): List<FirConstructorSymbol> {
+        val generationContext = context.asKcmlFirMemberGenerationContext()
         return extensions.flatMap { [pluginId, extension] ->
-            val frontend = createFrontend(pluginId, session)
-            extension.generateConstructors(frontend, context)
+            fir.withScope { extension.generateConstructors(createFrontend(pluginId), generationContext) }
+                .map { it.asK2FirSymbol() }
         }
     }
 
@@ -73,9 +86,11 @@ internal class FirExtensionAdapter( // @formatter:off
         callableId: CallableId,
         context: MemberGenerationContext?
     ): List<FirNamedFunctionSymbol> { // @formatter:on
+        val id = callableId.asKcmlFirCallableIdOrNull() ?: return emptyList()
+        val generationContext = context?.asKcmlFirMemberGenerationContext()
         return extensions.flatMap { [pluginId, extension] ->
-            val frontend = createFrontend(pluginId, session)
-            extension.generateFunctions(frontend, callableId, context)
+            fir.withScope { extension.generateFunctions(createFrontend(pluginId), id, generationContext) }
+                .map { it.asK2FirSymbol() }
         }
     }
 
@@ -84,9 +99,13 @@ internal class FirExtensionAdapter( // @formatter:off
         name: Name,
         context: NestedClassGenerationContext
     ): FirClassLikeSymbol<*>? { // @formatter:on
+        val ownerSymbol = owner.asKcmlFirSymbol()
+        val generationContext = context.asKcmlFirNestedClassGenerationContext()
         for ([pluginId, extension] in extensions) {
-            val frontend = createFrontend(pluginId, session)
-            return extension.generateNestedClassLikeDeclaration(frontend, owner, name, context) ?: continue
+            val symbol = fir.withScope {
+                extension.generateNestedClassLikeDeclaration(createFrontend(pluginId), ownerSymbol, name.asString(), generationContext)
+            } ?: continue
+            return symbol.asK2FirSymbol()
         }
         return null
     }
@@ -95,17 +114,21 @@ internal class FirExtensionAdapter( // @formatter:off
         callableId: CallableId,
         context: MemberGenerationContext?
     ): List<FirPropertySymbol> { // @formatter:on
+        val id = callableId.asKcmlFirCallableIdOrNull() ?: return emptyList()
+        val generationContext = context?.asKcmlFirMemberGenerationContext()
         return extensions.flatMap { [pluginId, extension] ->
-            val frontend = createFrontend(pluginId, session)
-            extension.generateProperties(frontend, callableId, context)
+            fir.withScope { extension.generateProperties(createFrontend(pluginId), id, generationContext) }
+                .map { it.asK2FirSymbol() }
         }
     }
 
     @ExperimentalTopLevelDeclarationsGenerationApi
     override fun generateTopLevelClassLikeDeclaration(classId: ClassId): FirClassLikeSymbol<*>? {
+        val id = classId.asKcmlFirClassId()
         for ([pluginId, extension] in extensions) {
-            val frontend = createFrontend(pluginId, session)
-            return extension.generateTopLevelClassLikeDeclaration(frontend, classId) ?: continue
+            val symbol = fir.withScope { extension.generateTopLevelClassLikeDeclaration(createFrontend(pluginId), id) }
+                ?: continue
+            return symbol.asK2FirSymbol()
         }
         return null
     }
@@ -114,42 +137,41 @@ internal class FirExtensionAdapter( // @formatter:off
         classSymbol: FirClassSymbol<*>,
         context: MemberGenerationContext
     ): Set<Name> { // @formatter:on
+        val symbol = classSymbol.asKcmlFirSymbol()
+        val generationContext = context.asKcmlFirMemberGenerationContext()
         return extensions.flatMap { [pluginId, extension] ->
-            val frontend = createFrontend(pluginId, session)
-            extension.getCallableNamesForClass(frontend, classSymbol, context)
-        }.toSet()
+            fir.withScope { extension.getCallableNamesForClass(createFrontend(pluginId), symbol, generationContext) }
+        }.mapTo(mutableSetOf(), String::asK2FirName)
     }
 
     override fun getNestedClassifiersNames( // @formatter:off
         classSymbol: FirClassSymbol<*>,
         context: NestedClassGenerationContext
     ): Set<Name> { // @formatter:on
+        val symbol = classSymbol.asKcmlFirSymbol()
+        val generationContext = context.asKcmlFirNestedClassGenerationContext()
         return extensions.flatMap { [pluginId, extension] ->
-            val frontend = createFrontend(pluginId, session)
-            extension.getNestedClassifiersNames(frontend, classSymbol, context)
-        }.toSet()
+            fir.withScope { extension.getNestedClassifiersNames(createFrontend(pluginId), symbol, generationContext) }
+        }.mapTo(mutableSetOf(), String::asK2FirName)
     }
 
     @ExperimentalTopLevelDeclarationsGenerationApi
     override fun getTopLevelCallableIds(): Set<CallableId> {
         return extensions.flatMap { [pluginId, extension] ->
-            val frontend = createFrontend(pluginId, session)
-            extension.getTopLevelCallableIds(frontend)
-        }.toSet()
+            fir.withScope { extension.getTopLevelCallableIds(createFrontend(pluginId)) }
+        }.mapTo(mutableSetOf()) { it.asK2CallableId() }
     }
 
     @ExperimentalTopLevelDeclarationsGenerationApi
     override fun getTopLevelClassIds(): Set<ClassId> {
         return extensions.flatMap { [pluginId, extension] ->
-            val frontend = createFrontend(pluginId, session)
-            extension.getTopLevelClassIds(frontend)
-        }.toSet()
+            fir.withScope { extension.getTopLevelClassIds(createFrontend(pluginId)) }
+        }.mapTo(mutableSetOf()) { it.asK2ClassId() }
     }
 
     override fun hasPackage(packageFqName: FqName): Boolean {
         return extensions.any { [pluginId, extension] ->
-            val frontend = createFrontend(pluginId, session)
-            extension.hasPackage(frontend, packageFqName)
+            fir.withScope { extension.hasPackage(createFrontend(pluginId), packageFqName.asString()) }
         }
     }
 }

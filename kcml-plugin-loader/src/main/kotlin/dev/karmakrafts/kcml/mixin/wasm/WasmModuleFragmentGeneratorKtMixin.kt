@@ -23,6 +23,8 @@ import dev.karmakrafts.kcml.api.mixin.Inject.Order
 import dev.karmakrafts.kcml.api.mixin.Inject.Target
 import dev.karmakrafts.kcml.api.mixin.ReturnContext
 import dev.karmakrafts.kcml.api.mixin.returnFromTarget
+import dev.karmakrafts.kcml.api.target.OnlyOn
+import dev.karmakrafts.kcml.api.target.WasmCompileTarget
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.hooks.wasm.WASMHooks
 import org.jetbrains.kotlin.backend.wasm.WasmBackendContext
@@ -31,6 +33,7 @@ import org.jetbrains.kotlin.backend.wasm.ir2wasm.WasmTypeCodegenContext
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.objectweb.asm.Opcodes
 
+@OnlyOn(WasmCompileTarget::class)
 @OptIn(KCMLHookApi::class)
 @IndirectMixin("org.jetbrains.kotlin.backend.wasm.ir2wasm.WasmModuleFragmentGeneratorKt", -999)
 internal object WasmModuleFragmentGeneratorKtMixin {

@@ -18,16 +18,34 @@ package dev.karmakrafts.kcml.backend.jvm
 
 import dev.karmakrafts.kcml.api.backend.jvm.JvmCodeGenerator
 import dev.karmakrafts.kcml.api.backend.jvm.LateJvmBackend
+import dev.karmakrafts.kcml.api.ir.element.IrExpression
+import dev.karmakrafts.kcml.api.ir.element.IrType
 import dev.karmakrafts.kcml.api.target.JvmCompileTarget
 import dev.karmakrafts.kcml.api.target.OnlyOn
+import dev.karmakrafts.kcml.ir.k2.element.asK2IrElement
+import dev.karmakrafts.kcml.ir.k2.element.asK2IrType
 import org.jetbrains.kotlin.backend.jvm.codegen.BlockInfo
 import org.jetbrains.kotlin.backend.jvm.codegen.ExpressionCodegen
+import org.jetbrains.kotlin.backend.jvm.codegen.MaterialValue
 import org.jetbrains.kotlin.backend.jvm.codegen.PromisedValue
-import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.expressions.IrExpression as K2Expression
+import org.jetbrains.org.objectweb.asm.Type
+import org.jetbrains.org.objectweb.asm.commons.InstructionAdapter
 
 @OnlyOn(JvmCompileTarget::class)
 internal class JvmCodeGeneratorImpl(
-    override val backend: LateJvmBackend, override val context: ExpressionCodegen, override val blockInfo: BlockInfo
+    override val backend: LateJvmBackend, private val context: ExpressionCodegen, private val blockInfo: BlockInfo
 ) : JvmCodeGenerator {
-    override fun generateExpression(expression: IrExpression): PromisedValue = expression.accept(context, blockInfo)
+    override val instructionAdapter: InstructionAdapter
+        get() = context.mv
+
+    override fun generateExpression(expression: IrExpression): PromisedValue =
+        (expression.asK2IrElement() as K2Expression).accept(context, blockInfo)
+
+    override fun materialize(value: PromisedValue, jvmType: Type, irType: IrType, boxed: Boolean) {
+        value.materializeAt(jvmType, requireNotNull(irType.asK2IrType()) { "Expected a K2-backed IR type" }, boxed)
+    }
+
+    override fun materialValue(jvmType: Type, irType: IrType): PromisedValue =
+        MaterialValue(context, jvmType, requireNotNull(irType.asK2IrType()) { "Expected a K2-backed IR type" })
 }

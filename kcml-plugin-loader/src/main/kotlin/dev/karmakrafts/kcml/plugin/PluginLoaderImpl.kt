@@ -28,12 +28,14 @@ import dev.karmakrafts.kcml.api.plugin.PluginLoader
 import dev.karmakrafts.kcml.api.plugin.PluginMetadata
 import dev.karmakrafts.kcml.api.plugin.PluginStorage
 import dev.karmakrafts.kcml.api.plugin.PreInitializationContext
+import dev.karmakrafts.kcml.api.plugin.ScopedOptionParser
 import dev.karmakrafts.kcml.api.plugin.nameOrId
 import dev.karmakrafts.kcml.api.target.CompileTarget
 import dev.karmakrafts.kcml.api.target.IdeCompileTarget
 import dev.karmakrafts.kcml.api.target.NativeArchitectureConfiguration
 import dev.karmakrafts.kcml.api.target.NativeCompileTarget
 import dev.karmakrafts.kcml.api.target.OnlyOn
+import dev.karmakrafts.kcml.config.K2CompilerConfig
 import dev.karmakrafts.kcml.extension.DefaultExtensionRegistry
 import dev.karmakrafts.kcml.extension.ExtensionDispatcher
 import dev.karmakrafts.kcml.extension.SyntaxExtensionAdapter
@@ -58,6 +60,7 @@ import kotlinx.serialization.json.decodeFromStream
 import org.jetbrains.kotlin.cli.common.arguments.CommonCompilerArguments
 import org.jetbrains.kotlin.cli.plugins.processCompilerPluginOptions
 import org.jetbrains.kotlin.compiler.plugin.AbstractCliOption
+import org.jetbrains.kotlin.compiler.plugin.CliOption
 import org.jetbrains.kotlin.compiler.plugin.CliOptionProcessingException
 import org.jetbrains.kotlin.compiler.plugin.CliOptionValue
 import org.jetbrains.kotlin.compiler.plugin.CommandLineProcessor
@@ -67,6 +70,7 @@ import org.jetbrains.kotlin.compiler.plugin.parseLegacyPluginOption
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.MessageCollectorAccess
 import org.jetbrains.kotlin.config.messageCollector
+import org.jetbrains.kotlin.konan.target.KonanTarget
 import java.lang.reflect.Modifier
 import java.net.URL
 import java.net.URLClassLoader
@@ -105,20 +109,25 @@ object PluginLoaderImpl : PluginLoader {
     internal val compileTargetOrNull: CompileTarget?
         get() = compilationState.get().compileTarget
 
+    internal val konanTargetOrNull: KonanTarget?
+        get() = compilationState.get().konanTarget
+
     internal val nativeArchitectureOrNull: NativeArchitectureConfiguration?
         get() = compilationState.get().nativeArchitecture
 
     internal fun getCompileTarget(config: CompilerConfiguration): CompileTarget {
         val state = compilationState.get()
-        return state.compileTarget ?: compileTargetRegistry.createTarget(config).let { target ->
+        return state.compileTarget ?: compileTargetRegistry.createTarget(K2CompilerConfig(config)).let { target ->
             @Suppress("KCML_TARGET_SPECIFIC_CODE") //
-            if (target is NativeCompileTarget) NativeTargetConfiguration.configure(target, config)
-            else {
+            if (target is NativeCompileTarget) {
+                NativeTargetConfiguration.configure(target, config)
+            } else {
                 require(NativeTargetConfiguration.get(config) == null) { "Native target configuration requires a Native compile target" }
                 target
             }
         }.also { target ->
             state.compileTarget = target
+            state.konanTarget = NativeTargetConfiguration.selectedTarget(config)
             state.nativeArchitecture = NativeTargetConfiguration.architecture(config)
         }
     }
@@ -343,12 +352,13 @@ object PluginLoaderImpl : PluginLoader {
     }
 
     private fun loadPlugins(config: CompilerConfiguration) {
+        val pluginConfig = K2CompilerConfig(config)
         for ([pluginId, plugin] in sortedPlugins) {
             try {
                 loadingPluginId = pluginId
                 plugin.init(InitializationContext( // @formatter:off
                     extensionRegistry = getOrCreateExtensionRegistry(pluginId),
-                    config = config,
+                    config = pluginConfig,
                     loggerFactory = loggerFactory,
                     logger = loggerFactory.getForPlugin(pluginId),
                     loader = this,
@@ -396,7 +406,7 @@ object PluginLoaderImpl : PluginLoader {
                     compileTarget = getCompileTarget(config)
                 ) // @formatter:on
                 plugin.preInit(context)
-                state.optionProcessors += context.createCommandLineProcessor(pluginId)
+                state.pluginOptions[pluginId] = context.snapshotOptions()
             }
         }
         finally {
@@ -420,17 +430,21 @@ object PluginLoaderImpl : PluginLoader {
         }
 
     private fun createOptionsProcessor(): CommandLineProcessor {
-        val delegates = LinkedHashMap<AbstractCliOption, Pair<CommandLineProcessor, AbstractCliOption>>()
+        val delegates = LinkedHashMap<AbstractCliOption, ScopedOptionParser>()
         val names = HashSet<String>()
 
-        for (processor in compilationState.get().optionProcessors) {
-            for (option in processor.pluginOptions) {
-                val scopedOption = object : AbstractCliOption by option {
-                    override val optionName: String =
-                        "${processor.pluginId}${option.optionName.replaceFirstChar { it.uppercase() }}"
-                }
-                require(names.add(scopedOption.optionName)) { "Duplicate KCML option '${scopedOption.optionName}'" }
-                delegates[scopedOption] = processor to option
+        for ((pluginId, options) in compilationState.get().pluginOptions) {
+            for ((option, parser) in options) {
+                val optionName = "$pluginId${option.optionName.replaceFirstChar { it.uppercase() }}"
+                require(names.add(optionName)) { "Duplicate KCML option '$optionName'" }
+                val scopedOption = CliOption(
+                    optionName = optionName,
+                    valueDescription = option.valueDescription,
+                    description = option.description,
+                    required = option.required,
+                    allowMultipleOccurrences = option.allowMultipleOccurrences
+                )
+                delegates[scopedOption] = parser
             }
         }
 
@@ -439,8 +453,7 @@ object PluginLoaderImpl : PluginLoader {
             override val pluginOptions: Collection<AbstractCliOption> = delegates.keys
 
             override fun processOption(option: AbstractCliOption, value: String, configuration: CompilerConfiguration) {
-                val [processor, originalOption] = delegates.getValue(option)
-                processor.processOption(originalOption, value, configuration)
+                delegates.getValue(option)(value, K2CompilerConfig(configuration))
             }
         }
     }

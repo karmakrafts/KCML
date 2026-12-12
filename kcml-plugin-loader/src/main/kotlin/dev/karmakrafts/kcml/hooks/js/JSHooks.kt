@@ -24,6 +24,8 @@ import dev.karmakrafts.kcml.api.target.OnlyOn
 import dev.karmakrafts.kcml.backend.js.JsCodeGeneratorImpl
 import dev.karmakrafts.kcml.backend.js.LateJsBackendImpl
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
+import dev.karmakrafts.kcml.ir.k2.element.asKcmlIrElement
+import dev.karmakrafts.kcml.ir.k2.withKcmlIrApi
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.backend.js.JsIrBackendContext
@@ -50,8 +52,10 @@ object JSHooks {
         PluginLoaderImpl.loadAndInvokeStandalone(
             config, pluginPaths.map { path -> Path(path as String).toUri().toURL() }, "js"
         )
-        for ([pluginId, extension] in PluginLoaderImpl.extensionDispatcher.lateJsExtensions) {
-            extension.init(LateJsBackendImpl(pluginId, context, PluginLoaderImpl))
+        context.irBuiltIns.withKcmlIrApi {
+            for ([pluginId, extension] in PluginLoaderImpl.extensionDispatcher.lateJsExtensions) {
+                extension.init(LateJsBackendImpl(pluginId, context, PluginLoaderImpl))
+            }
         }
         initializedContexts += context
     }
@@ -69,12 +73,15 @@ object JSHooks {
     private fun <T : JsNode> dispatch(element: IrElement, context: JsGenerationContext, nodeType: Class<T>): T? {
         val backendContext = context.staticContext.backendContext
         initIfNeeded(backendContext)
+        val node by lazy { element.asKcmlIrElement(backendContext.irBuiltIns) }
         for ([pluginId, extension] in PluginLoaderImpl.extensionDispatcher.lateJsExtensions) {
             if (extension !is JsCodeGenerationExtension) continue
             val backend = LateJsBackendImpl(pluginId, backendContext, PluginLoaderImpl)
             try {
-                if (!extension.shouldProcess(element, backend)) continue
-                val replacement = with(extension) { JsCodeGeneratorImpl(backend, context).process(element) } ?: continue
+                val replacement = backendContext.irBuiltIns.withKcmlIrApi {
+                    if (!extension.shouldProcess(node, backend)) return@withKcmlIrApi null
+                    with(extension) { JsCodeGeneratorImpl(backend, context).process(node) }
+                } ?: continue
                 val node = if (nodeType == JsStatement::class.java && replacement is JsExpression) {
                     replacement.makeStmt()
                 }

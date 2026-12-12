@@ -16,6 +16,8 @@
 
 package dev.karmakrafts.kcml.plugin
 
+import dev.karmakrafts.kcml.api.config.CompilerConfigKey
+import dev.karmakrafts.kcml.api.plugin.CompilerOption
 import dev.karmakrafts.kcml.api.plugin.CompilerPlugin
 import dev.karmakrafts.kcml.api.plugin.InitializationContext
 import dev.karmakrafts.kcml.api.plugin.Plugin
@@ -28,6 +30,7 @@ import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.target.JvmCompileTargetImpl
 import dev.karmakrafts.kcml.util.kcmlCompileTarget
 import dev.karmakrafts.kcml.util.kcmlPluginClasspaths
+import dev.karmakrafts.kcml.config.K2CompilerConfig
 import org.jetbrains.kotlin.cli.common.arguments.K2JVMCompilerArguments
 import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
 import org.jetbrains.kotlin.cli.plugins.processCompilerPluginsOptions
@@ -35,7 +38,6 @@ import org.jetbrains.kotlin.compiler.plugin.CliOptionProcessingException
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.jetbrains.kotlin.config.CompilerConfiguration
-import org.jetbrains.kotlin.config.CompilerConfigurationKey
 import org.jetbrains.kotlin.konan.config.konanTarget
 import java.nio.file.Files
 import java.nio.file.Path
@@ -50,8 +52,8 @@ import kotlin.test.assertSame
 @Plugin("options_test")
 class OptionsTestPlugin : CompilerPlugin {
     companion object {
-        val valueKey: CompilerConfigurationKey<Int> = CompilerConfigurationKey.create("options_test.value")
-        val entriesKey: CompilerConfigurationKey<List<String>> = CompilerConfigurationKey.create("options_test.entries")
+        val valueKey: CompilerConfigKey<Int> = CompilerConfigKey.createForPlugin("options_test", "value")
+        val entriesKey: CompilerConfigKey<List<String>> = CompilerConfigKey.createForPlugin("options_test", "entries")
     }
 
     var registerTargetsCount: Int = 0
@@ -74,7 +76,7 @@ class OptionsTestPlugin : CompilerPlugin {
             config.put(valueKey, value.toInt())
         }
         context.addOption(
-            "entry", "<string>", "An entry", required = false, allowMultipleOccurrences = true
+            CompilerOption("entry", "<string>", "An entry", required = false, allowMultipleOccurrences = true)
         ) { value, config ->
             config.add(entriesKey, value)
         }
@@ -101,7 +103,7 @@ class CustomTargetsTestPlugin : CompilerPlugin {
         registry.register(object : CompileTargetType {
             override val aliases: Set<String> = setOf("custom_test")
         }, CompileTargetFactory { config ->
-            assertEquals("custom_test", config.kcmlCompileTarget)
+            assertEquals("custom_test", config.targetName)
             JvmCompileTargetImpl(false, "Custom JVM")
         })
     }
@@ -310,12 +312,12 @@ class PluginPreInitializationTest {
         assertEquals(1, plugin.preInitCount)
         assertEquals(1, plugin.initCount)
         assertEquals(42, plugin.initializedValue)
-        assertEquals(listOf("first", "second"), config[OptionsTestPlugin.entriesKey])
+        assertEquals(listOf("first", "second"), K2CompilerConfig(config)[OptionsTestPlugin.entriesKey])
         PluginLoaderImpl.loadAndInvokeStandalone(config, arguments)
         assertSame(plugin, PluginLoaderImpl.getPlugin("options_test"))
         assertEquals(1, plugin.preInitCount)
         assertEquals(1, plugin.initCount)
-        assertEquals(listOf("first", "second"), config[OptionsTestPlugin.entriesKey])
+        assertEquals(listOf("first", "second"), K2CompilerConfig(config)[OptionsTestPlugin.entriesKey])
     }
 
     @Test
@@ -388,13 +390,13 @@ class PluginPreInitializationTest {
         val plugin = PluginLoaderImpl.getPlugin("options_test") as OptionsTestPlugin
         assertEquals(1, plugin.preInitCount)
         assertEquals(0, plugin.initCount)
-        assertEquals(7, config[OptionsTestPlugin.valueKey])
+        assertEquals(7, K2CompilerConfig(config)[OptionsTestPlugin.valueKey])
         with(PluginLoaderImpl) { CompilerPluginRegistrar.ExtensionStorage().loadAndInvoke(config) }
         assertSame(plugin, PluginLoaderImpl.getPlugin("options_test"))
         assertEquals(1, plugin.preInitCount)
         assertEquals(1, plugin.initCount)
         assertEquals(7, plugin.initializedValue)
-        assertEquals(listOf("once"), config[OptionsTestPlugin.entriesKey])
+        assertEquals(listOf("once"), K2CompilerConfig(config)[OptionsTestPlugin.entriesKey])
     }
 
     @Test

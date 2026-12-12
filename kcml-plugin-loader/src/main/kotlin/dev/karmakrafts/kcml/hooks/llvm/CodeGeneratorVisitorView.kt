@@ -52,7 +52,7 @@ internal data class CodeGeneratorVisitorView( // @formatter:off
                 generationState = NativeGenerationStateView.fromImpl(generationState, loader).getOrThrow(),
                 codeGenerator = CodeGeneratorView.fromImpl(codegen, loader).getOrThrow(),
                 evaluateExplicitArgsCallback = { expression ->
-                    evaluateExplicitArgs.invoke(impl, expression) as List<LLVMValueRef>
+                    evaluateExplicitArgs(impl, expression) as List<LLVMValueRef>
                 },
                 functionGenContextGetter = {
                     val context = ReflectionUtils.getProperty<Any, Any>("functionGenerationContext", impl)

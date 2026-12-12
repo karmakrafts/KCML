@@ -17,26 +17,33 @@
 package dev.karmakrafts.kcml.backend.jvm
 
 import dev.karmakrafts.kcml.api.backend.jvm.LateJvmBackend
+import dev.karmakrafts.kcml.api.config.CompilerConfig
 import dev.karmakrafts.kcml.api.log.Logger
 import dev.karmakrafts.kcml.api.log.LoggerFactory
 import dev.karmakrafts.kcml.api.plugin.PluginLoader
 import dev.karmakrafts.kcml.api.target.JvmCompileTarget
 import dev.karmakrafts.kcml.api.target.OnlyOn
+import dev.karmakrafts.kcml.config.K2CompilerConfig
 import dev.karmakrafts.kcml.log.MessageCollectorLoggerFactory
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
 import org.jetbrains.kotlin.backend.jvm.JvmBackendContext
+import org.jetbrains.kotlin.codegen.state.GenerationState
 import org.jetbrains.kotlin.config.MessageCollectorAccess
 import org.jetbrains.kotlin.config.messageCollector
 
 @OnlyOn(JvmCompileTarget::class)
 internal class LateJvmBackendImpl(
-    override val pluginId: String, override val context: JvmBackendContext, override val loader: PluginLoader
+    override val pluginId: String, private val context: JvmBackendContext, override val loader: PluginLoader
 ) : LateJvmBackend {
-    override val compileTarget: JvmCompileTarget by lazy { PluginLoaderImpl.getCompileTarget(config) as JvmCompileTarget }
+    override val state: GenerationState get() = context.state
+    override val config: CompilerConfig = K2CompilerConfig(context.configuration)
+    override val compileTarget: JvmCompileTarget by lazy {
+        PluginLoaderImpl.getCompileTarget(context.configuration) as JvmCompileTarget
+    }
 
     @OptIn(MessageCollectorAccess::class)
     override val loggerFactory: LoggerFactory by lazy {
-        MessageCollectorLoggerFactory(loader, config.messageCollector)
+        MessageCollectorLoggerFactory(loader, context.configuration.messageCollector)
     }
     override val logger: Logger by lazy { loggerFactory.getForPlugin(pluginId) }
 }

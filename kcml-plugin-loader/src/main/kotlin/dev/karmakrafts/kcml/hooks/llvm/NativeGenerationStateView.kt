@@ -29,7 +29,6 @@ import llvm.LLVMContextRef
 import llvm.LLVMModuleRef
 import org.jetbrains.kotlin.backend.konan.NativeSecondStageCompilationConfig
 import org.jetbrains.kotlin.backend.konan.driver.NativePhaseContext
-import org.jetbrains.kotlin.backend.konan.ir.BackendNativeSymbols
 import org.jetbrains.kotlin.config.MessageCollectorAccess
 import org.jetbrains.kotlin.config.messageCollector
 import org.jetbrains.kotlin.ir.IrBuiltIns
@@ -39,7 +38,6 @@ import org.jetbrains.kotlin.ir.IrBuiltIns
 internal data class NativeGenerationStateView(
     val moduleId: String,
     val irBuiltIns: IrBuiltIns,
-    val symbols: BackendNativeSymbols,
     val phaseContext: NativePhaseContext,
     val secondStageConfig: NativeSecondStageCompilationConfig,
     val loggerFactory: LoggerFactory,
@@ -69,7 +67,6 @@ internal data class NativeGenerationStateView(
             val moduleId = secondStageConfig.moduleId
             logger.info("Creating NativeGenerationStateView for module '$moduleId'")
             val irBuiltIns = ReflectionUtils.getField<Any, IrBuiltIns>("irBuiltIns", context)
-            val symbols = ReflectionUtils.getField<Any, BackendNativeSymbols>("symbols", context)
             val llvmContext = ReflectionUtils.getField<Any, LLVMContextRef>("llvmContext", impl)
             logger.info("LLVM context at 0x${llvmContext.rawValue.toHexString()}")
             val llvmCodegenHelpers by ReflectionUtils.getField<Any, Lazy<Any>>("llvmDelegate", impl)
@@ -83,7 +80,6 @@ internal data class NativeGenerationStateView(
             NativeGenerationStateView(
                 moduleId = moduleId,
                 irBuiltIns = irBuiltIns,
-                symbols = symbols,
                 phaseContext = phaseContext,
                 secondStageConfig = secondStageConfig,
                 loggerFactory = loggerFactory,

@@ -22,8 +22,8 @@ import dev.karmakrafts.kcml.agent.proto.io.AgentPacketHandler
 import dev.karmakrafts.kcml.agent.proto.io.AgentPacketReader
 import dev.karmakrafts.kcml.agent.proto.io.AgentPacketWriter
 import dev.karmakrafts.kcml.api.ExperimentalKcmlApi
-import dev.karmakrafts.kcml.api.extension.AbstractExtension
-import dev.karmakrafts.kcml.api.extension.ExtensionId
+import dev.karmakrafts.kcml.api.config.CompilerConfigKey
+import dev.karmakrafts.kcml.api.extension.ExtensionDependency
 import dev.karmakrafts.kcml.api.extension.syntax.SyntaxExtension
 import dev.karmakrafts.kcml.api.extension.syntax.GrammarRule
 import dev.karmakrafts.kcml.api.extension.syntax.Highlighting
@@ -32,18 +32,16 @@ import dev.karmakrafts.kcml.api.frontend.SyntaxFrontend
 import dev.karmakrafts.kcml.api.plugin.CompilerPlugin
 import dev.karmakrafts.kcml.api.plugin.InitializationContext
 import dev.karmakrafts.kcml.api.plugin.Plugin
-import org.jetbrains.kotlin.KtNodeTypes
+import dev.karmakrafts.kcml.api.psi.PsiApi
+import dev.karmakrafts.kcml.api.psi.PsiLexer
+import dev.karmakrafts.kcml.api.psi.element.PsiElementType
+import dev.karmakrafts.kcml.api.psi.element.PsiErrorElement
+import dev.karmakrafts.kcml.api.psi.element.PsiFile
+import dev.karmakrafts.kcml.api.psi.element.descendants
+import dev.karmakrafts.kcml.api.psi.tokenText
 import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
-import org.jetbrains.kotlin.com.intellij.lexer.DelegateLexer
-import org.jetbrains.kotlin.com.intellij.lexer.Lexer
-import org.jetbrains.kotlin.com.intellij.psi.PsiErrorElement
-import org.jetbrains.kotlin.com.intellij.psi.tree.IElementType
-import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
-import org.jetbrains.kotlin.lexer.KtTokens
-import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.psi.KtPsiFactory
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
@@ -59,7 +57,6 @@ import java.util.jar.JarOutputStream
 import java.util.zip.ZipFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -71,34 +68,36 @@ class SyntaxIntegrationTestPlugin : CompilerPlugin {
     var delegationCount: Int = 0
     var lowerCount: Int = 0
     val rules: MutableSet<String> = linkedSetOf()
+    val enabledKey: CompilerConfigKey<Boolean> = CompilerConfigKey.createForPlugin("syntax_integration_test", "enabled")
 
     @OptIn(ExperimentalKcmlApi::class)
     override fun init(context: InitializationContext) {
+        context.config.put(enabledKey, true)
         context.extensionRegistry.register(SyntaxIntegrationTestExtension(this))
     }
 }
 
 @OptIn(ExperimentalKcmlApi::class)
-@ExtensionId("syntax_integration_test")
-private class SyntaxIntegrationTestExtension(private val plugin: SyntaxIntegrationTestPlugin) : AbstractExtension(),
-    SyntaxExtension {
-    override fun highlight(file: KtFile, frontend: SyntaxFrontend): List<Highlighting> =
+private class SyntaxIntegrationTestExtension(private val plugin: SyntaxIntegrationTestPlugin) : SyntaxExtension {
+    override val id: String = "syntax_integration_test"
+    override val dependencies: List<ExtensionDependency> = emptyList()
+    override fun highlight(file: PsiFile, frontend: SyntaxFrontend): List<Highlighting> =
         error("Editor highlighting must not run during compilation")
 
     private fun assertFrontend(frontend: SyntaxFrontend) {
         assertEquals("syntax_integration_test", frontend.pluginId)
         assertSame(plugin, frontend.loader.getPlugin(frontend.pluginId))
         assertTrue(frontend.logger.name.isNotBlank())
-        assertNotNull(frontend.config)
-        assertNotNull(frontend.messageCollector)
+        assertEquals(true, frontend.config[plugin.enabledKey])
     }
 
-    override fun createLexer(delegate: Lexer, frontend: SyntaxFrontend): Lexer {
+    override fun createLexer(delegate: PsiLexer, frontend: SyntaxFrontend): PsiLexer {
         assertFrontend(frontend)
         if (plugin.lexerCount++ == 0) frontend.logger.info("Syntax integration lexer active")
-        return object : DelegateLexer(delegate) {
-            override fun getTokenType(): IElementType? =
-                if (delegate.tokenType == KtTokens.IDENTIFIER && delegate.tokenText == "fn") KtTokens.FUN_KEYWORD
+        val types = PsiApi.builtinElementTypes
+        return object : PsiLexer by delegate {
+            override val tokenType: PsiElementType? get() =
+                if (delegate.tokenType == types.identifier && delegate.tokenText == "fn") types.funKeyword
                 else delegate.tokenType
         }
     }
@@ -107,26 +106,27 @@ private class SyntaxIntegrationTestExtension(private val plugin: SyntaxIntegrati
         assertFrontend(frontend)
         plugin.rules += context.rule.id
         if (context.rule != GrammarRule.EXPRESSION) return false
+        val types = PsiApi.builtinElementTypes
         val builder = context.builder
-        if (builder.tokenType == KtTokens.LPAR) {
+        if (builder.tokenType == types.lpar) {
             ++plugin.delegationCount
             return context.parse()
         }
-        if (builder.tokenType != KtTokens.IDENTIFIER || builder.tokenText != "magic") return false
+        if (builder.tokenType != types.identifier || builder.tokenText != "magic") return false
         val marker = builder.mark()
         builder.advanceLexer()
-        marker.done(KtNodeTypes.INTEGER_CONSTANT)
+        marker.done(types.integerConstant)
         ++plugin.parseCount
         return true
     }
 
-    override fun lower(file: KtFile, frontend: SyntaxFrontend): KtFile {
+    override fun lower(file: PsiFile, frontend: SyntaxFrontend): PsiFile {
         assertFrontend(frontend)
         ++plugin.lowerCount
-        val errors = PsiTreeUtil.collectElementsOfType(file, PsiErrorElement::class.java)
+        val errors = file.descendants().filterIsInstance<PsiErrorElement>().toList()
         assertTrue(errors.isEmpty(), errors.joinToString { it.errorDescription })
         val original = file.text
-        val lowered = KtPsiFactory(file.project).createFile(
+        val lowered = PsiApi.factory.createFile(
             file.name, original.replace(Regex("\\bfn\\b"), "fun").replace(Regex("\\bmagic\\b"), "42")
         )
         assertNotSame(file, lowered)

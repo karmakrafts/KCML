@@ -24,6 +24,8 @@ import dev.karmakrafts.kcml.api.target.OnlyOn
 import dev.karmakrafts.kcml.backend.jvm.JvmCodeGeneratorImpl
 import dev.karmakrafts.kcml.backend.jvm.LateJvmBackendImpl
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
+import dev.karmakrafts.kcml.ir.k2.element.asKcmlIrElement
+import dev.karmakrafts.kcml.ir.k2.withKcmlIrApi
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
 import dev.karmakrafts.kcml.util.kcmlPluginClasspaths
 import org.jetbrains.kotlin.backend.jvm.JvmBackendContext
@@ -52,8 +54,10 @@ object JVMHooks {
         }
         PluginLoaderImpl.loadAndInvokeStandalone(
             context.configuration, pluginPaths.map { path -> Path(path as String).toUri().toURL() })
-        for ([pluginId, extension] in PluginLoaderImpl.extensionDispatcher.lateJvmExtensions) {
-            extension.init(LateJvmBackendImpl(pluginId, context, PluginLoaderImpl))
+        context.irBuiltIns.withKcmlIrApi {
+            for ([pluginId, extension] in PluginLoaderImpl.extensionDispatcher.lateJvmExtensions) {
+                extension.init(LateJvmBackendImpl(pluginId, context, PluginLoaderImpl))
+            }
         }
         initializedInstances += context
     }
@@ -61,12 +65,15 @@ object JVMHooks {
     @JvmStatic
     fun onGenerateElement(element: IrElement, generator: ExpressionCodegen, blockInfo: BlockInfo): PromisedValue? {
         if (generator.context.configuration.kcmlPluginClasspaths.isEmpty()) return null
+        val node by lazy { element.asKcmlIrElement(generator.context.irBuiltIns) }
         for ([pluginId, extension] in PluginLoaderImpl.extensionDispatcher.lateJvmExtensions) {
             if (extension !is JvmCodeGenerationExtension) continue
             val backend = LateJvmBackendImpl(pluginId, generator.context, PluginLoaderImpl)
             try {
-                if (!extension.shouldProcess(element, backend)) continue
-                val result = with(extension) { JvmCodeGeneratorImpl(backend, generator, blockInfo).process(element) }
+                val result = generator.context.irBuiltIns.withKcmlIrApi {
+                    if (!extension.shouldProcess(node, backend)) return@withKcmlIrApi null
+                    with(extension) { JvmCodeGeneratorImpl(backend, generator, blockInfo).process(node) }
+                }
                 if (result != null) return result
             } catch (error: Throwable) {
                 PluginLoaderImpl.logger.error("A JVM code generation extension from plugin '$pluginId' has caused an exception: ${error.stackTraceToString()}")

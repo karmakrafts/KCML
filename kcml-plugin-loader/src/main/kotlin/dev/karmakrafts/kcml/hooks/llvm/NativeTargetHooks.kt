@@ -17,6 +17,7 @@
 package dev.karmakrafts.kcml.hooks.llvm
 
 import dev.karmakrafts.kcml.api.mixin.MixinBridge
+import dev.karmakrafts.kcml.api.target.NativeBinaryFormat
 import dev.karmakrafts.kcml.api.target.NativeCompileTarget
 import dev.karmakrafts.kcml.api.target.OnlyOn
 import dev.karmakrafts.kcml.hacks.DiscouragedKcmlApi
@@ -56,13 +57,13 @@ object NativeTargetHooks {
 
     @JvmStatic
     fun onGetTargetValues(): List<KonanTarget>? {
-        val target = (PluginLoaderImpl.compileTargetOrNull as? NativeCompileTarget)?.konanTarget ?: return null
+        val target = PluginLoaderImpl.konanTargetOrNull ?: return null
         return KonanTarget.predefinedTargets.values.filterNot { it.name == target.name } + target
     }
 
     @JvmStatic
     fun onGetEnabled(hostManager: HostManager): List<KonanTarget>? {
-        val target = (PluginLoaderImpl.compileTargetOrNull as? NativeCompileTarget)?.konanTarget ?: return null
+        val target = PluginLoaderImpl.konanTargetOrNull ?: return null
         val enabled = hostManager.enabledByHost[HostManager.host].orEmpty()
         return enabled.filterNot { it == target } + target
     }
@@ -71,17 +72,20 @@ object NativeTargetHooks {
     fun onLoadConfigurables(
         target: KonanTarget, properties: Properties, dependenciesRoot: String?, progressCallback: ProgressCallback
     ): Configurables? {
-        val selected = (PluginLoaderImpl.compileTargetOrNull as? NativeCompileTarget)?.konanTarget ?: return null
+        val selected = PluginLoaderImpl.konanTargetOrNull ?: return null
         if (target != selected || target.family in builtinFamilies) return null
         return CustomNativeConfigurables(target, properties, dependenciesRoot, progressCallback)
     }
 
     @JvmStatic
     fun onBinaryFormat(target: KonanTarget): BinaryFormat? {
-        val selected = (PluginLoaderImpl.compileTargetOrNull as? NativeCompileTarget) ?: return null
-        if (target != selected.konanTarget) return null
-        return PluginLoaderImpl.nativeArchitectureOrNull?.binaryFormat
-            ?: BinaryFormat.ELF.takeIf { target.family !in builtinFamilies }
+        if (target != PluginLoaderImpl.konanTargetOrNull) return null
+        return when (PluginLoaderImpl.nativeArchitectureOrNull?.binaryFormat) {
+            NativeBinaryFormat.ELF -> BinaryFormat.ELF
+            NativeBinaryFormat.PE_COFF -> BinaryFormat.PE_COFF
+            NativeBinaryFormat.MACH_O -> BinaryFormat.MACH_O
+            null -> BinaryFormat.ELF.takeIf { target.family !in builtinFamilies }
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -91,16 +95,14 @@ object NativeTargetHooks {
 
     @JvmStatic
     fun onSupports64BitAtomics(target: KonanTarget): Boolean? {
-        val selected = (PluginLoaderImpl.compileTargetOrNull as? NativeCompileTarget) ?: return null
-        if (target != selected.konanTarget) return null
+        if (target != PluginLoaderImpl.konanTargetOrNull) return null
         return PluginLoaderImpl.nativeArchitectureOrNull?.supports64BitAtomics
             ?: false.takeIf { target.architecture !in builtinArchitectures }
     }
 
     @JvmStatic
     fun onSupportsUnalignedAccess(target: KonanTarget): Boolean? {
-        val selected = (PluginLoaderImpl.compileTargetOrNull as? NativeCompileTarget) ?: return null
-        if (target != selected.konanTarget) return null
+        if (target != PluginLoaderImpl.konanTargetOrNull) return null
         return PluginLoaderImpl.nativeArchitectureOrNull?.supportsUnalignedAccess
             ?: false.takeIf { target.architecture !in builtinArchitectures }
     }

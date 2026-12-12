@@ -31,8 +31,8 @@ class IPMImpl( // @formatter:off
     private val pluginId: String,
     private val loader: PluginLoader
 ) : IPM { // @formatter:on
-    override val queue: ConcurrentLinkedDeque<IPMMessage> = ConcurrentLinkedDeque()
-    override val callbacks: ConcurrentHashMap<String, IPMCallback> = ConcurrentHashMap()
+    private val queue: ConcurrentLinkedDeque<IPMMessage> = ConcurrentLinkedDeque()
+    private val callbacks: ConcurrentHashMap<String, IPMCallback> = ConcurrentHashMap()
 
     init {
         loader.logger.info("Created IPM instance for plugin '$pluginId'")
@@ -44,7 +44,7 @@ class IPMImpl( // @formatter:off
             callbacks[name]?.invoke(data)
             return
         }
-        val ipm = loader.findIpm(pluginId) ?: return
+        val ipm = loader.findIpm(pluginId) as? IPMImpl ?: return
         val externalCallback = ipm.callbacks[name]
         if (externalCallback == null) {
             ipm.queue += IPMMessage(name, data)

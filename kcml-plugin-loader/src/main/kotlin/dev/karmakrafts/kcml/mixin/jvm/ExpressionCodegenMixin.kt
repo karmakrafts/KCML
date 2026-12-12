@@ -19,8 +19,11 @@ package dev.karmakrafts.kcml.mixin.jvm
 import dev.karmakrafts.kcml.api.mixin.Capture
 import dev.karmakrafts.kcml.api.mixin.DirectMixin
 import dev.karmakrafts.kcml.api.mixin.Inject
+import dev.karmakrafts.kcml.api.mixin.Inject.Order
 import dev.karmakrafts.kcml.api.mixin.ReturnContext
 import dev.karmakrafts.kcml.api.mixin.ThisAware
+import dev.karmakrafts.kcml.api.target.JvmCompileTarget
+import dev.karmakrafts.kcml.api.target.OnlyOn
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.hooks.jvm.JVMHooks
 import org.jetbrains.kotlin.backend.jvm.codegen.BlockInfo
@@ -55,13 +58,14 @@ import org.jetbrains.kotlin.ir.expressions.IrWhileLoop
 private const val VISITOR_RESULT: String =
     "Lorg/jetbrains/kotlin/backend/jvm/codegen/BlockInfo;)Lorg/jetbrains/kotlin/backend/jvm/codegen/PromisedValue;"
 
+@OnlyOn(JvmCompileTarget::class)
 @OptIn(KCMLHookApi::class)
 @DirectMixin(ExpressionCodegen::class, -999)
 internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitContainerExpression",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrContainerExpression;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitContainerExpression(
         @Capture expression: IrContainerExpression,
@@ -74,7 +78,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitBlockBody",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrBlockBody;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitBlockBody(
         @Capture body: IrBlockBody, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -85,7 +89,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitExpressionBody",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrExpressionBody;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitExpressionBody(
         @Capture body: IrExpressionBody, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -96,7 +100,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitCall",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrCall;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitCall(
         @Capture expression: IrCall, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -107,7 +111,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitConstructorCall",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrConstructorCall;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitConstructorCall(
         @Capture expression: IrConstructorCall, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -118,7 +122,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitDelegatingConstructorCall",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrDelegatingConstructorCall;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitDelegatingConstructorCall(
         @Capture expression: IrDelegatingConstructorCall,
@@ -131,7 +135,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitVariable",
         descriptor = "(Lorg/jetbrains/kotlin/ir/declarations/IrVariable;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitVariable(
         @Capture declaration: IrVariable, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -142,7 +146,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitClass",
         descriptor = "(Lorg/jetbrains/kotlin/ir/declarations/IrClass;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitClass(
         @Capture declaration: IrClass, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -153,7 +157,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitGetValue",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrGetValue;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitGetValue(
         @Capture expression: IrGetValue, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -164,7 +168,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitSetValue",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrSetValue;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitSetValue(
         @Capture expression: IrSetValue, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -175,7 +179,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitFieldAccess",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrFieldAccessExpression;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitFieldAccess(
         @Capture expression: IrFieldAccessExpression,
@@ -188,7 +192,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitSetField",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrSetField;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitSetField(
         @Capture expression: IrSetField, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -199,7 +203,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitConst",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrConst;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitConst(
         @Capture expression: IrConst, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -210,7 +214,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitReturn",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrReturn;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitReturn(
         @Capture expression: IrReturn, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -221,7 +225,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitWhen",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrWhen;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitWhen(
         @Capture expression: IrWhen, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -232,7 +236,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitTypeOperator",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrTypeOperatorCall;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitTypeOperator(
         @Capture expression: IrTypeOperatorCall, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -243,7 +247,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitWhileLoop",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrWhileLoop;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitWhileLoop(
         @Capture loop: IrWhileLoop, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -254,7 +258,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitDoWhileLoop",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrDoWhileLoop;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitDoWhileLoop(
         @Capture loop: IrDoWhileLoop, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -265,7 +269,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitBreakContinue",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrBreakContinue;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitBreakContinue(
         @Capture jump: IrBreakContinue, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -276,7 +280,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitTry",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrTry;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitTry(
         @Capture aTry: IrTry, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -287,7 +291,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitThrow",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrThrow;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitThrow(
         @Capture expression: IrThrow, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -298,7 +302,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitStringConcatenation",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrStringConcatenation;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitStringConcatenation(
         @Capture expression: IrStringConcatenation,
@@ -311,7 +315,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitGetClass",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrGetClass;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitGetClass(
         @Capture expression: IrGetClass, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>
@@ -322,7 +326,7 @@ internal class ExpressionCodegenMixin : ThisAware<ExpressionCodegen> {
     @Inject(
         name = "visitClassReference",
         descriptor = "(Lorg/jetbrains/kotlin/ir/expressions/IrClassReference;$VISITOR_RESULT",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun visitClassReference(
         @Capture expression: IrClassReference, @Capture data: BlockInfo, returnContext: ReturnContext<PromisedValue>

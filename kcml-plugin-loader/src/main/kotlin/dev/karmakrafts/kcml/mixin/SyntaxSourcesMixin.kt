@@ -18,6 +18,7 @@ package dev.karmakrafts.kcml.mixin
 
 import dev.karmakrafts.kcml.api.mixin.IndirectMixin
 import dev.karmakrafts.kcml.api.mixin.Inject
+import dev.karmakrafts.kcml.api.mixin.Inject.Order
 import dev.karmakrafts.kcml.api.mixin.ReturnContext
 import dev.karmakrafts.kcml.api.mixin.ThisAware
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
@@ -28,7 +29,7 @@ import org.jetbrains.kotlin.psi.KtFile
 @OptIn(KCMLHookApi::class)
 @IndirectMixin("org.jetbrains.kotlin.cli.jvm.compiler.KotlinCoreEnvironment")
 internal class SyntaxSourcesMixin : ThisAware<KotlinCoreEnvironment> {
-    @Inject("getSourceFiles", "()Ljava/util/List;", order = Inject.Order.BEFORE)
+    @Inject("getSourceFiles", "()Ljava/util/List;", order = Order.BEFORE)
     fun getSourceFiles(context: ReturnContext<List<KtFile>>) {
         val sources = SyntaxHooks.lowerSources(getThis()) ?: return
         context.returnFromTarget(sources)

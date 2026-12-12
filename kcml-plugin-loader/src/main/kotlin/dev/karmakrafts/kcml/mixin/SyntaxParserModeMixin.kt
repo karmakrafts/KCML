@@ -19,6 +19,7 @@ package dev.karmakrafts.kcml.mixin
 import dev.karmakrafts.kcml.api.mixin.Capture
 import dev.karmakrafts.kcml.api.mixin.IndirectMixin
 import dev.karmakrafts.kcml.api.mixin.Inject
+import dev.karmakrafts.kcml.api.mixin.Inject.Order
 import dev.karmakrafts.kcml.api.mixin.ReturnContext
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
 import org.jetbrains.kotlin.config.CompilerConfiguration
@@ -29,7 +30,7 @@ internal class SyntaxParserModeMixin {
     @Inject(
         "getParserMode",
         "(Lorg/jetbrains/kotlin/config/CompilerConfiguration;)Lorg/jetbrains/kotlin/config/ParserMode;",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun getParserMode(
         context: ReturnContext<ParserMode>, @Capture(name = $$"$this$parserMode") config: CompilerConfiguration

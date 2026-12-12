@@ -60,16 +60,16 @@ internal data class CodeGeneratorView( // @formatter:off
             val getUnitInstance = Class.forName(
                 "org.jetbrains.kotlin.backend.konan.llvm.KotlinStaticDataKt"
             ).declaredMethods.first { method -> method.name == "getTheUnitInstanceRef" }
-            val unitInstanceRef = getUnitInstance.invoke(null, impl)
-            val unitInstance = unitInstanceRef::class.java.methods.first { method -> method.name == "getLlvm" }
-                .invoke(unitInstanceRef) as LLVMValueRef
+            val unitInstanceRef = getUnitInstance(null, impl)
+            val unitInstance =
+                unitInstanceRef::class.java.methods.first { method -> method.name == "getLlvm" }(unitInstanceRef) as LLVMValueRef
             loader.logger.info("Got the Unit instance at 0x${unitInstance.rawValue.toHexString()}")
             CodeGeneratorView( // @formatter:off
                 tryMaterializeFunctionCallback = { function ->
-                    llvmFunctionOrNull.invoke(impl, function) as? LlvmCallable
+                    llvmFunctionOrNull(impl, function) as? LlvmCallable
                 },
                 tryMaterializeTypeCallback = { irType ->
-                    toLLVMType.invoke(null, irType, llvm) as? LLVMTypeRef
+                    toLLVMType(null, irType, llvm) as? LLVMTypeRef
                 },
                 unitInstance = unitInstance
             ) // @formatter:on

@@ -16,6 +16,7 @@
 
 package dev.karmakrafts.kcml.target
 
+import dev.karmakrafts.kcml.api.target.NativePlatform
 import dev.karmakrafts.kcml.hacks.DiscouragedKcmlApi
 import dev.karmakrafts.kcml.hacks.EnumExtender
 import dev.karmakrafts.kcml.hacks.SyntheticDelegateClass
@@ -86,4 +87,41 @@ object KonanTargets {
     inline fun create(
         name: String, family: Family, architecture: Architecture
     ): KonanTarget = CustomKonanTargetFactory.constructor.newInstance(name, family, architecture)
+}
+
+private fun Family.describe(): NativePlatform.Family =
+    NativePlatform.Family(name, exeSuffix, dynamicPrefix, dynamicSuffix, staticPrefix, staticSuffix)
+
+@Suppress("DEPRECATION")
+private fun Architecture.describe(): NativePlatform.Architecture = NativePlatform.Architecture(name, bitness)
+
+internal fun KonanTarget.describe(): NativePlatform = NativePlatform(name, family.describe(), architecture.describe())
+
+internal fun NativePlatform.toKonanTarget(): KonanTarget {
+    require(name.isNotBlank()) { "Native target name must not be blank" }
+    val predefined = KonanTarget.predefinedTargets[name]
+    require(predefined != null || family != null && architecture != null) {
+        "Unknown Native platform '$name' requires a family and an architecture"
+    }
+    val family = family?.let { descriptor ->
+        require(descriptor.name.isNotBlank()) { "Native family name must not be blank" }
+        synchronized(Family::class.java) {
+            Family.entries.firstOrNull { it.name == descriptor.name }?.also {
+                require(it.describe() == descriptor) { "Conflicting definition of Native family '${descriptor.name}'" }
+            } ?: with(descriptor) {
+                KonanTargets.createFamily(name, exeSuffix, dynamicPrefix, dynamicSuffix, staticPrefix, staticSuffix)
+            }
+        }
+    } ?: checkNotNull(predefined).family
+    val architecture = architecture?.let { descriptor ->
+        require(descriptor.name.isNotBlank()) { "Native architecture name must not be blank" }
+        require(descriptor.bitness > 0) { "Native architecture bitness must be positive" }
+        synchronized(Architecture::class.java) {
+            Architecture.entries.firstOrNull { it.name == descriptor.name }?.also {
+                require(it.describe() == descriptor) { "Conflicting definition of Native architecture '${descriptor.name}'" }
+            } ?: KonanTargets.createArchitecture(descriptor.name, descriptor.bitness)
+        }
+    } ?: checkNotNull(predefined).architecture
+    return predefined?.takeIf { it.family == family && it.architecture == architecture }
+        ?: KonanTargets.create(name, family, architecture)
 }

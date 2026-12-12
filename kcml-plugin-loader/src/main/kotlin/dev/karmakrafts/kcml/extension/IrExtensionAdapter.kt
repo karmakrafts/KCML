@@ -21,6 +21,8 @@ import dev.karmakrafts.kcml.api.extension.IrExtension
 import dev.karmakrafts.kcml.api.log.LoggerFactory
 import dev.karmakrafts.kcml.api.plugin.PluginLoader
 import dev.karmakrafts.kcml.backend.create
+import dev.karmakrafts.kcml.ir.k2.asKcmlIrModule
+import dev.karmakrafts.kcml.ir.k2.withKcmlIrApi
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.config.CompilerConfiguration
@@ -39,8 +41,9 @@ internal class IrExtensionAdapter( // @formatter:off
     override fun generate( // @formatter:off
         moduleFragment: IrModuleFragment,
         pluginContext: IrPluginContext
-    ) { // @formatter:on
-        for ((pluginId, extension) in extensions) {
+    ) = pluginContext.withKcmlIrApi { // @formatter:on
+        val module = moduleFragment.asKcmlIrModule(pluginContext.irBuiltIns)
+        for ([pluginId, extension] in extensions) {
             val logger = loggerFactory.getForPlugin(pluginId)
             val backend = IrBackend.create(
                 pluginId = pluginId,
@@ -50,7 +53,7 @@ internal class IrExtensionAdapter( // @formatter:off
                 logger = logger,
                 loader = loader
             )
-            extension.process(moduleFragment, backend)
+            extension.process(module, backend)
         }
     }
 }

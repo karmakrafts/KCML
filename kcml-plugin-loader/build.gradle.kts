@@ -55,6 +55,12 @@ dependencies {
     compileOnly(projects.kcmlMixinBridge)
 
     shadeApi(projects.kcmlPluginApi)
+    shadeApi(projects.kcmlPsiApi)
+    shadeApi(projects.kcmlFirApi)
+    shadeApi(projects.kcmlIrApi)
+    shadeImplementation(projects.kcmlPsiK2)
+    shadeImplementation(projects.kcmlFirK2)
+    shadeImplementation(projects.kcmlIrK2)
     shadeImplementation(projects.kcmlHacks)
     shadeApi(libs.semver)
     shadeApi(libs.ow2.asm.core)

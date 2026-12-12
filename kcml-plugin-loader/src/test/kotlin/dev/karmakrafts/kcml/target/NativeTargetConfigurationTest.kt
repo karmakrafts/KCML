@@ -17,8 +17,11 @@
 package dev.karmakrafts.kcml.target
 
 import dev.karmakrafts.kcml.api.InternalKcmlApi
+import dev.karmakrafts.kcml.api.target.NativeBinaryFormat
 import dev.karmakrafts.kcml.api.target.NativeCompileTarget
+import dev.karmakrafts.kcml.api.target.NativePlatform
 import dev.karmakrafts.kcml.api.target.nativeArchitecture
+import dev.karmakrafts.kcml.config.K2CompilerConfig
 import dev.karmakrafts.kcml.hooks.CommonHooks
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
@@ -63,7 +66,7 @@ class NativeTargetConfigurationTest {
 
     private val target = object : NativeCompileTarget {
         override val name = "configured_native"
-        override val konanTarget = KonanTarget.LINUX_X64
+        override val platform = NativePlatform("linux_x64")
         override val architecture = nativeArchitecture {
             targetTriple = "x86_64-unknown-linux-gnu"
             cpu = "x86-64"
@@ -133,12 +136,13 @@ class NativeTargetConfigurationTest {
     @Test
     fun `explicit Gradle architecture overrides preserve unspecified plugin settings`() {
         val config = CompilerConfiguration().apply {
-            kcmlNativeTarget = descriptorFile(descriptor("""{"cpu":"haswell","properties":{"flag":"a;b=c"}}"""))
+            kcmlNativeTarget = descriptorFile(descriptor("""{"cpu":"haswell","binaryFormat":"MACH_O","properties":{"flag":"a;b=c"}}"""))
         }
         val configured = NativeTargetConfiguration.configure(target, config)
         assertSame(target, configured)
         assertSame(target.type, configured.type)
-        assertSame(KonanTarget.LINUX_X64, configured.konanTarget)
+        assertSame(KonanTarget.LINUX_X64, NativeTargetConfiguration.selectedTarget(config))
+        assertEquals(NativeBinaryFormat.MACH_O, NativeTargetConfiguration.architecture(config)?.binaryFormat)
         assertEquals("haswell", NativeTargetConfiguration.architecture(config)?.cpu)
         assertEquals("+sse2", NativeTargetConfiguration.architecture(config)?.features)
         assertEquals("a;b=c", config[NativeConfigurationKeys.OVERRIDE_KONAN_PROPERTIES]?.get("flag"))
@@ -197,7 +201,7 @@ class NativeTargetConfigurationTest {
     @Test
     fun `architecture-only DSL preserves the plugin selected platform`() {
         val pluginTarget = object : NativeCompileTarget by target {
-            override val konanTarget = KonanTarget.LINUX_ARM64
+            override val platform = NativePlatform("linux_arm64")
         }
         val config = CompilerConfiguration().apply {
             kcmlNativeTarget = descriptorFile(
@@ -207,7 +211,8 @@ class NativeTargetConfigurationTest {
             )
         }
         val configured = NativeTargetConfiguration.configure(pluginTarget, config)
-        assertSame(KonanTarget.LINUX_ARM64, configured.konanTarget)
+        assertSame(pluginTarget, configured)
+        assertSame(KonanTarget.LINUX_ARM64, NativeTargetConfiguration.selectedTarget(config))
         assertEquals("generic", config[NativeConfigurationKeys.OVERRIDE_KONAN_PROPERTIES]?.get("targetCpu.linux_arm64"))
     }
 
@@ -217,8 +222,9 @@ class NativeTargetConfigurationTest {
             kcmlCompileTarget = "standalone_custom_native"
             kcmlNativeTarget = descriptorFile()
         }
-        val configured = CompileTargetRegistryImpl().createTarget(config) as NativeCompileTarget
-        assertSame(KonanTarget.LINUX_X64, configured.konanTarget)
+        val configured = CompileTargetRegistryImpl().createTarget(K2CompilerConfig(config)) as NativeCompileTarget
+        assertEquals(KonanTarget.LINUX_X64.describe(), configured.platform)
+        assertSame(KonanTarget.LINUX_X64, configured.platform.toKonanTarget())
     }
 
     @Test
@@ -231,7 +237,8 @@ class NativeTargetConfigurationTest {
             }
             PluginLoaderImpl.loadAndInvokeStandalone(config, emptyList())
             val target = PluginLoaderImpl.compileTargetOrNull as NativeCompileTarget
-            assertSame(KonanTarget.LINUX_X64, target.konanTarget)
+            assertEquals(KonanTarget.LINUX_X64.describe(), target.platform)
+            assertSame(KonanTarget.LINUX_X64, PluginLoaderImpl.konanTargetOrNull)
             assertEquals(
                 "haswell", config[NativeConfigurationKeys.OVERRIDE_KONAN_PROPERTIES]?.get("targetCpu.linux_x64")
             )
@@ -247,6 +254,7 @@ class NativeTargetConfigurationTest {
             descriptor(bitness = 32),
             descriptor(bitness = 0),
             descriptor().replace("\"exeSuffix\":\"${Family.LINUX.exeSuffix}\"", "\"exeSuffix\":\"wrong\""),
+            descriptor("""{"binaryFormat":"UNKNOWN"}"""),
             descriptor("""{"targetTriple":" "}"""),
             descriptor("""{"cpu":" "}"""),
             descriptor("""{"properties":{" ":"value"}}""")
@@ -278,9 +286,11 @@ class NativeTargetConfigurationTest {
     }
 
     @Test
-    fun `architecture configuration rejects blank explicit LLVM settings`() {
-        assertFailsWith<IllegalArgumentException> { nativeArchitecture { dataLayout = " " } }
-        assertFailsWith<IllegalArgumentException> { nativeArchitecture { features = " " } }
-        assertEquals("", nativeArchitecture { features = "" }.features)
+    fun `unknown platform names require custom family and architecture metadata`() {
+        val unknown = NativePlatform("not_a_predefined_target")
+        assertFailsWith<IllegalArgumentException> { unknown.toKonanTarget() }
+        assertFailsWith<IllegalArgumentException> {
+            unknown.copy(family = KonanTarget.LINUX_X64.describe().family).toKonanTarget()
+        }
     }
 }

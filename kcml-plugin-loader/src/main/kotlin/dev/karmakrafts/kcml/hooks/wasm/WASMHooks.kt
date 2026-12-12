@@ -28,6 +28,8 @@ import dev.karmakrafts.kcml.backend.wasm.WasmCodeGeneratorImpl
 import dev.karmakrafts.kcml.hacks.DiscouragedKcmlApi
 import dev.karmakrafts.kcml.hacks.ReflectionUtils
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
+import dev.karmakrafts.kcml.ir.k2.element.asKcmlIrElement
+import dev.karmakrafts.kcml.ir.k2.withKcmlIrApi
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
 import org.jetbrains.kotlin.backend.wasm.WasmBackendContext
 import org.jetbrains.kotlin.backend.wasm.ir2wasm.BodyGenerator
@@ -87,7 +89,7 @@ object WASMHooks {
                 declarationContext = declarationContext,
                 loader = PluginLoaderImpl
             )
-            extension.init(backend)
+            backendContext.irBuiltIns.withKcmlIrApi { extension.init(backend) }
         }
         return dispatch(file, backendContext, typeContext, declarationContext)
     }
@@ -152,6 +154,7 @@ object WASMHooks {
         declarationContext: WasmDeclarationCodegenContext?,
         generatorFactory: (LateWasmBackend) -> WasmCodeGenerator = { backend -> WasmCodeGeneratorImpl(backend) }
     ): Boolean {
+        val wrappedElement by lazy { element.asKcmlIrElement(backendContext.irBuiltIns) }
         for ([pluginId, extension] in PluginLoaderImpl.extensionDispatcher.lateWasmExtensions) {
             if (extension !is WasmCodeGenerationExtension) continue
             val backend = LateWasmBackendImpl(
@@ -162,8 +165,10 @@ object WASMHooks {
                 loader = PluginLoaderImpl
             )
             try {
-                if (!extension.shouldProcess(element, backend)) continue
-                val handled = with(extension) { generatorFactory(backend).process(element) }
+                val handled = backendContext.irBuiltIns.withKcmlIrApi {
+                    extension.shouldProcess(wrappedElement, backend) &&
+                        with(extension) { generatorFactory(backend).process(wrappedElement) }
+                }
                 if (handled) return true
             } catch (error: Throwable) {
                 PluginLoaderImpl.logger.error("A WASM code generation extension from plugin '$pluginId' has caused an exception: ${error.stackTraceToString()}")

@@ -18,15 +18,19 @@ package dev.karmakrafts.kcml.mixin.jvm
 
 import dev.karmakrafts.kcml.api.mixin.DirectMixin
 import dev.karmakrafts.kcml.api.mixin.Inject
+import dev.karmakrafts.kcml.api.mixin.Inject.Order
 import dev.karmakrafts.kcml.api.mixin.ThisAware
+import dev.karmakrafts.kcml.api.target.JvmCompileTarget
+import dev.karmakrafts.kcml.api.target.OnlyOn
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.hooks.jvm.JVMHooks
 import org.jetbrains.kotlin.backend.jvm.codegen.ClassCodegen
 
+@OnlyOn(JvmCompileTarget::class)
 @OptIn(KCMLHookApi::class)
 @DirectMixin(ClassCodegen::class, -999)
 internal class ClassCodegenMixin : ThisAware<ClassCodegen> {
-    @Inject(name = "generate", descriptor = "()V", order = Inject.Order.BEFORE)
+    @Inject(name = "generate", descriptor = "()V", order = Order.BEFORE)
     fun generate() {
         JVMHooks.onGenerateClass(getThis().context)
     }

@@ -18,18 +18,23 @@ package dev.karmakrafts.kcml.mixin.llvm
 
 import dev.karmakrafts.kcml.api.mixin.IndirectMixin
 import dev.karmakrafts.kcml.api.mixin.Inject
+import dev.karmakrafts.kcml.api.mixin.Inject.Order
+import dev.karmakrafts.kcml.api.mixin.Inject.Target
 import dev.karmakrafts.kcml.api.mixin.ThisAware
+import dev.karmakrafts.kcml.api.target.NativeCompileTarget
+import dev.karmakrafts.kcml.api.target.OnlyOn
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.hooks.llvm.NativeTargetHooks
 import org.objectweb.asm.Opcodes
 
+@OnlyOn(NativeCompileTarget::class)
 @OptIn(KCMLHookApi::class)
 @IndirectMixin("org.jetbrains.kotlin.backend.konan.llvm.Runtime", -999)
 internal class RuntimeMixin : ThisAware<Any> {
     @Inject(
         name = "<init>",
-        target = Inject.Target(name = "llvmModule", opcode = Opcodes.PUTFIELD),
-        order = Inject.Order.AFTER
+        target = Target(name = "llvmModule", opcode = Opcodes.PUTFIELD),
+        order = Order.AFTER
     )
     fun initializeModule() {
         NativeTargetHooks.onRuntimeModule(getThis())

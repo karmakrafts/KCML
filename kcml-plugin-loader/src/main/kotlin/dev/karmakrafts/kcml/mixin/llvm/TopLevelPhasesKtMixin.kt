@@ -20,9 +20,12 @@ import dev.karmakrafts.kcml.api.mixin.Capture
 import dev.karmakrafts.kcml.api.mixin.IndirectMixin
 import dev.karmakrafts.kcml.api.mixin.Inject
 import dev.karmakrafts.kcml.api.mixin.Inject.Order
+import dev.karmakrafts.kcml.api.target.NativeCompileTarget
+import dev.karmakrafts.kcml.api.target.OnlyOn
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.hooks.llvm.LLVMHooks
 
+@OnlyOn(NativeCompileTarget::class)
 @OptIn(KCMLHookApi::class)
 @IndirectMixin("org.jetbrains.kotlin.backend.konan.driver.phases.TopLevelPhasesKt", -999)
 internal object TopLevelPhasesKtMixin {

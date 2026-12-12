@@ -18,6 +18,7 @@ package dev.karmakrafts.kcml.mixin
 
 import dev.karmakrafts.kcml.api.mixin.IndirectMixin
 import dev.karmakrafts.kcml.api.mixin.Inject
+import dev.karmakrafts.kcml.api.mixin.Inject.Order
 import dev.karmakrafts.kcml.api.mixin.ReturnContext
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.hooks.SyntaxHooks
@@ -29,7 +30,7 @@ internal class SyntaxLexerMixin {
     @Inject(
         "createLexer",
         "(Lorg/jetbrains/kotlin/com/intellij/openapi/project/Project;)Lorg/jetbrains/kotlin/com/intellij/lexer/Lexer;",
-        order = Inject.Order.BEFORE
+        order = Order.BEFORE
     )
     fun createLexer(context: ReturnContext<Lexer>) {
         context.returnFromTarget(SyntaxHooks.createLexer())

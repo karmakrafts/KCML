@@ -17,17 +17,21 @@
 package dev.karmakrafts.kcml.frontend
 
 import dev.karmakrafts.kcml.api.ExperimentalKcmlApi
+import dev.karmakrafts.kcml.api.config.CompilerConfig
 import dev.karmakrafts.kcml.api.frontend.SyntaxFrontend
 import dev.karmakrafts.kcml.api.log.LoggerFactory
 import dev.karmakrafts.kcml.api.plugin.PluginLoader
 import dev.karmakrafts.kcml.api.target.CompileTarget
+import dev.karmakrafts.kcml.config.K2CompilerConfig
 import org.jetbrains.kotlin.config.CompilerConfiguration
 
 @OptIn(ExperimentalKcmlApi::class)
 internal class SyntaxFrontendImpl( // @formatter:off
     override val pluginId: String,
-    override val config: CompilerConfiguration,
+    configuration: CompilerConfiguration,
     override val loggerFactory: LoggerFactory,
     override val loader: PluginLoader,
     override val compileTarget: CompileTarget
-) : SyntaxFrontend // @formatter:on
+) : SyntaxFrontend { // @formatter:on
+    override val config: CompilerConfig = K2CompilerConfig(configuration)
+}

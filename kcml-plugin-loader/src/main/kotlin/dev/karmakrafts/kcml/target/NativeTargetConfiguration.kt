@@ -17,16 +17,15 @@
 package dev.karmakrafts.kcml.target
 
 import dev.karmakrafts.kcml.api.target.NativeArchitectureConfiguration
+import dev.karmakrafts.kcml.api.target.NativeBinaryFormat
 import dev.karmakrafts.kcml.api.target.NativeCompileTarget
+import dev.karmakrafts.kcml.api.target.NativePlatform
 import dev.karmakrafts.kcml.target.proto.NativeTargetDescriptor
 import dev.karmakrafts.kcml.util.kcmlNativeTarget
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.CompilerConfigurationKey
 import org.jetbrains.kotlin.konan.config.NativeConfigurationKeys
 import org.jetbrains.kotlin.konan.config.konanTarget
-import org.jetbrains.kotlin.konan.target.Architecture
-import org.jetbrains.kotlin.konan.target.BinaryFormat
-import org.jetbrains.kotlin.konan.target.Family
 import org.jetbrains.kotlin.konan.target.KonanTarget
 import kotlin.io.path.Path
 import kotlin.io.path.readText
@@ -39,9 +38,13 @@ internal class NativeTargetConfiguration(
             CompilerConfigurationKey.create("kcmlResolvedNativeTarget")
         private val architectureKey: CompilerConfigurationKey<NativeArchitectureConfiguration> =
             CompilerConfigurationKey.create("kcmlResolvedNativeArchitecture")
+        private val targetKey: CompilerConfigurationKey<KonanTarget> =
+            CompilerConfigurationKey.create("kcmlSelectedKonanTarget")
 
         fun architecture(configuration: CompilerConfiguration): NativeArchitectureConfiguration? =
             configuration[architectureKey]
+
+        fun selectedTarget(configuration: CompilerConfiguration): KonanTarget? = configuration[targetKey]
 
         fun get(configuration: CompilerConfiguration): NativeTargetConfiguration? {
             var nativeConfig = configuration[key]
@@ -50,34 +53,13 @@ internal class NativeTargetConfiguration(
             val descriptorPath = configuration.kcmlNativeTarget ?: return null
             val payload = Path(descriptorPath).readText(Charsets.UTF_8)
             val descriptor = NativeTargetDescriptor.json.decodeFromString<NativeTargetDescriptor>(payload)
-            val targetName =
-                descriptor.name.also { require(it.isNotBlank()) { "Native target name must not be blank" } }
-            // Set up target family
-            val (name, exeSuffix, dynamicPrefix, dynamicSuffix, staticPrefix, staticSuffix) = descriptor.family
-            require(name.isNotBlank())
-            val family = synchronized(Family::class.java) {
-                Family.entries.firstOrNull { it.name == name }?.also {
-                    require(
-                        it.exeSuffix == exeSuffix && it.dynamicPrefix == dynamicPrefix && it.dynamicSuffix == dynamicSuffix && it.staticPrefix == staticPrefix && it.staticSuffix == staticSuffix
-                    ) { "Conflicting definition of Native family '$name'" }
-                } ?: KonanTargets.createFamily(
-                    name, exeSuffix, dynamicPrefix, dynamicSuffix, staticPrefix, staticSuffix
-                )
-            }
-            // Set up target architecture
-            val architectureName = descriptor.architecture.name.also { require(it.isNotBlank()) }
-            val bitness = descriptor.architecture.bitness.also {
-                require(it > 0) { "Native architecture bitness must be positive" }
-            }
-            val architecture = synchronized(Architecture::class.java) {
-                Architecture.entries.firstOrNull { it.name == architectureName }?.also {
-                    @Suppress("DEPRECATION") require(it.bitness == bitness) { "Conflicting definition of Native architecture '$architectureName'" }
-                } ?: KonanTargets.createArchitecture(architectureName, bitness)
-            }
-            // Set up concrete target instance
-            val target = KonanTarget.predefinedTargets[targetName]?.takeIf {
-                it.family == family && it.architecture == architecture
-            } ?: KonanTargets.create(targetName, family, architecture)
+            val target = NativePlatform(
+                descriptor.name,
+                with(descriptor.family) {
+                    NativePlatform.Family(name, exeSuffix, dynamicPrefix, dynamicSuffix, staticPrefix, staticSuffix)
+                },
+                with(descriptor.architecture) { NativePlatform.Architecture(name, bitness) }
+            ).toKonanTarget()
 
             val llvm = descriptor.llvm
             val settings = NativeArchitectureConfiguration().apply {
@@ -85,7 +67,7 @@ internal class NativeTargetConfiguration(
                 cpu = llvm.cpu
                 features = llvm.features
                 dataLayout = llvm.dataLayout
-                binaryFormat = llvm.binaryFormat?.let(BinaryFormat::valueOf)
+                binaryFormat = llvm.binaryFormat?.let(NativeBinaryFormat::valueOf)
                 supports64BitAtomics = llvm.supports64BitAtomics
                 supportsUnalignedAccess = llvm.supportsUnalignedAccess
                 properties += llvm.properties
@@ -124,20 +106,27 @@ internal class NativeTargetConfiguration(
                 }
             }
 
-            val resolved =
-                if (explicit == null || !explicit.explicitTarget || target.konanTarget === explicit.target) target
-                else object : NativeCompileTarget by target {
-                    override val konanTarget: KonanTarget = explicit.target
-                    override val architecture: NativeArchitectureConfiguration? = settings
-                }
+            val platform = target.platform
+            val explicitTarget = explicit?.takeIf { it.explicitTarget }?.target
+            val selected = explicitTarget ?: explicit?.target?.takeIf { it.describe() == platform } ?: platform.toKonanTarget()
+            val selectedPlatform = selected.describe()
+            val samePlatform = platform == selectedPlatform ||
+                (KonanTarget.predefinedTargets[platform.name] === selected &&
+                    (platform.family == null || platform.family == selectedPlatform.family) &&
+                    (platform.architecture == null || platform.architecture == selectedPlatform.architecture))
+            val resolved = if (explicitTarget == null || samePlatform) target else object : NativeCompileTarget by target {
+                override val platform: NativePlatform = selectedPlatform
+                override val architecture: NativeArchitectureConfiguration? = settings
+            }
 
-            configuration.konanTarget = resolved.konanTarget.name
+            configuration.konanTarget = selected.name
+            configuration.put(targetKey, selected)
             settings?.let { settings ->
                 settings.validate()
                 val properties =
                     configuration[NativeConfigurationKeys.OVERRIDE_KONAN_PROPERTIES].orEmpty().toMutableMap()
                 properties.putAll(settings.properties)
-                val name = resolved.konanTarget.name
+                val name = selected.name
                 settings.targetTriple?.let { properties["targetTriple.$name"] = it }
                 settings.cpu?.let { properties["targetCpu.$name"] = it }
                 settings.features?.let { properties["targetCpuFeatures.$name"] = it }

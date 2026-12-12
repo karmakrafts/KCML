@@ -18,7 +18,6 @@ package dev.karmakrafts.kcml.extension
 
 import dev.karmakrafts.kcml.api.ExperimentalKcmlApi
 import dev.karmakrafts.kcml.api.InternalKcmlApi
-import dev.karmakrafts.kcml.api.extension.AbstractExtension
 import dev.karmakrafts.kcml.api.extension.syntax.Completion
 import dev.karmakrafts.kcml.api.extension.syntax.GrammarRule
 import dev.karmakrafts.kcml.api.extension.syntax.Highlighting
@@ -30,6 +29,15 @@ import dev.karmakrafts.kcml.api.extension.syntax.ParsingContext
 import dev.karmakrafts.kcml.api.extension.syntax.SyntaxExtension
 import dev.karmakrafts.kcml.api.frontend.SyntaxFrontend
 import dev.karmakrafts.kcml.frontend.SyntaxFrontendImpl
+import dev.karmakrafts.kcml.api.psi.PsiLexer
+import dev.karmakrafts.kcml.api.psi.PsiTextRange
+import dev.karmakrafts.kcml.api.psi.tokenText
+import dev.karmakrafts.kcml.api.psi.element.PsiFile
+import dev.karmakrafts.kcml.api.psi.element.PsiNamedElement
+import dev.karmakrafts.kcml.psi.k2.asK2Lexer
+import dev.karmakrafts.kcml.psi.k2.element.asK2PsiFile
+import dev.karmakrafts.kcml.psi.k2.element.asKcmlPsiElement
+import dev.karmakrafts.kcml.psi.k2.element.asKcmlPsiFile
 import dev.karmakrafts.kcml.log.MessageCollectorLoggerFactory
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
 import dev.karmakrafts.kcml.target.JvmCompileTargetImpl
@@ -43,15 +51,11 @@ import org.jetbrains.kotlin.cli.jvm.compiler.setupIdeaStandaloneExecution
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.lang.PsiBuilder
 import org.jetbrains.kotlin.com.intellij.lang.PsiBuilderFactory
-import org.jetbrains.kotlin.com.intellij.lexer.DelegateLexer
-import org.jetbrains.kotlin.com.intellij.lexer.Lexer
 import org.jetbrains.kotlin.com.intellij.openapi.Disposable
 import org.jetbrains.kotlin.com.intellij.openapi.application.ApplicationManager
 import org.jetbrains.kotlin.com.intellij.openapi.util.Disposer
-import org.jetbrains.kotlin.com.intellij.openapi.util.TextRange
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement
 import org.jetbrains.kotlin.com.intellij.psi.PsiErrorElement
-import org.jetbrains.kotlin.com.intellij.psi.PsiNamedElement
 import org.jetbrains.kotlin.com.intellij.psi.TokenType
 import org.jetbrains.kotlin.com.intellij.psi.impl.source.tree.LeafElement
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar.ExtensionStorage
@@ -60,8 +64,6 @@ import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.CompilerConfiguration.Internals
 import org.jetbrains.kotlin.lexer.KotlinLexer
 import org.jetbrains.kotlin.parsing.KotlinParserDefinition
-import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import java.lang.reflect.Modifier
@@ -84,7 +86,7 @@ import kotlin.test.fail
     InternalKcmlApi::class
 )
 class SyntaxExtensionAdapterTest {
-    private abstract class TestExtension : AbstractExtension(), SyntaxExtension {
+    private abstract class TestExtension : SyntaxExtension {
         override val id: String = "test"
     }
 
@@ -132,27 +134,30 @@ class SyntaxExtensionAdapterTest {
     @Test
     fun `lexer wrappers compose in extension order`() {
         val baseLexer = KotlinLexer()
-        val firstLexer = object : DelegateLexer(baseLexer) {}
-        val secondLexer = object : DelegateLexer(firstLexer) {}
+        lateinit var firstLexer: PsiLexer
+        lateinit var secondLexer: PsiLexer
         val calls = mutableListOf<String>()
         val first = object : TestExtension() {
-            override fun createLexer(delegate: Lexer, frontend: SyntaxFrontend): Lexer {
+            override fun createLexer(delegate: PsiLexer, frontend: SyntaxFrontend): PsiLexer {
                 assertEquals("plugin-0", frontend.pluginId)
                 calls += "first"
-                assertSame(baseLexer, delegate)
-                return firstLexer
+                assertSame(baseLexer, delegate.asK2Lexer())
+                return object : PsiLexer by delegate {}.also { firstLexer = it }
             }
         }
         val second = object : TestExtension() {
-            override fun createLexer(delegate: Lexer, frontend: SyntaxFrontend): Lexer {
+            override fun createLexer(delegate: PsiLexer, frontend: SyntaxFrontend): PsiLexer {
                 assertEquals("plugin-1", frontend.pluginId)
                 calls += "second"
                 assertSame(firstLexer, delegate)
-                return secondLexer
+                return object : PsiLexer by delegate {}.also { secondLexer = it }
             }
         }
 
-        assertSame(secondLexer, adapter(first, second).createLexer(baseLexer))
+        val composed = adapter(first, second).createLexer(baseLexer)
+        composed.start("name")
+        assertEquals(secondLexer.tokenText, composed.tokenText)
+        assertEquals("name", composed.tokenText)
         assertEquals(listOf("first", "second"), calls)
     }
 
@@ -178,7 +183,7 @@ class SyntaxExtensionAdapterTest {
             override fun parse(context: ParsingContext, frontend: SyntaxFrontend): Boolean {
                 assertEquals("plugin-1", frontend.pluginId)
                 calls += "accept"
-                assertSame(builder, context.builder)
+                assertEquals(builder.originalText.toString(), context.builder.originalText.toString())
                 assertEquals(0, context.builder.currentOffset)
                 assertEquals("first", context.builder.tokenText)
                 context.builder.advanceLexer()
@@ -274,7 +279,7 @@ class SyntaxExtensionAdapterTest {
         val rules = mutableListOf<GrammarRule>()
         val extension = object : TestExtension() {
             override fun parse(context: ParsingContext, frontend: SyntaxFrontend): Boolean {
-                assertSame(builder, context.builder)
+                assertEquals(builder.originalText.toString(), context.builder.originalText.toString())
                 assertEquals(GrammarRule.MEMBER_DECLARATION, context.rule)
                 assertFalse(context.parse())
                 assertFalse(context.parse(GrammarRule.TYPE))
@@ -357,7 +362,7 @@ class SyntaxExtensionAdapterTest {
         val created = mutableMapOf<String, SyntaxFrontend>()
         val calls = mutableListOf<SyntaxFrontend>()
         val extension = object : TestExtension() {
-            override fun createLexer(delegate: Lexer, frontend: SyntaxFrontend): Lexer {
+            override fun createLexer(delegate: PsiLexer, frontend: SyntaxFrontend): PsiLexer {
                 calls += frontend
                 return delegate
             }
@@ -367,27 +372,27 @@ class SyntaxExtensionAdapterTest {
                 return false
             }
 
-            override fun lower(file: KtFile, frontend: SyntaxFrontend): KtFile {
+            override fun lower(file: PsiFile, frontend: SyntaxFrontend): PsiFile {
                 calls += frontend
                 return file
             }
 
-            override fun highlight(file: KtFile, frontend: SyntaxFrontend): List<Highlighting> {
+            override fun highlight(file: PsiFile, frontend: SyntaxFrontend): List<Highlighting> {
                 calls += frontend
                 return emptyList()
             }
 
-            override fun complete(file: KtFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion>? {
+            override fun complete(file: PsiFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion>? {
                 calls += frontend
                 return null
             }
 
-            override fun inspectionRules(file: KtFile, frontend: SyntaxFrontend): List<InspectionRule> {
+            override fun inspectionRules(file: PsiFile, frontend: SyntaxFrontend): List<InspectionRule> {
                 calls += frontend
                 return emptyList()
             }
 
-            override fun inspect(file: KtFile, frontend: SyntaxFrontend): List<Inspection> {
+            override fun inspect(file: PsiFile, frontend: SyntaxFrontend): List<Inspection> {
                 calls += frontend
                 return emptyList()
             }
@@ -415,11 +420,11 @@ class SyntaxExtensionAdapterTest {
     @Test
     fun `highlighting collects original source ranges in extension order`() {
         val originalFile = KtPsiFactory(environment.project).createFile("val value = 0")
-        val first = Highlighting(TextRange(0, 3), "DEFAULT_KEYWORD")
-        val second = Highlighting(TextRange(12, 13), "DEFAULT_NUMBER")
+        val first = Highlighting(PsiTextRange(0, 3), "DEFAULT_KEYWORD")
+        val second = Highlighting(PsiTextRange(12, 13), "DEFAULT_NUMBER")
         fun extension(expectedPlugin: String, highlighting: Highlighting) = object : TestExtension() {
-            override fun highlight(file: KtFile, frontend: SyntaxFrontend): List<Highlighting> {
-                assertSame(originalFile, file)
+            override fun highlight(file: PsiFile, frontend: SyntaxFrontend): List<Highlighting> {
+                assertSame(originalFile, file.asK2PsiFile())
                 assertEquals(expectedPlugin, frontend.pluginId)
                 return listOf(highlighting)
             }
@@ -431,9 +436,9 @@ class SyntaxExtensionAdapterTest {
 
     @Test
     fun `highlighting rejects empty ranges and blank keys`() {
-        assertFailsWith<IllegalArgumentException> { Highlighting(TextRange(1, 1), "DEFAULT_KEYWORD") }
+        assertFailsWith<IllegalArgumentException> { Highlighting(PsiTextRange(1, 1), "DEFAULT_KEYWORD") }
         for (key in listOf("", " ", "\t\n")) {
-            assertFailsWith<IllegalArgumentException> { Highlighting(TextRange(0, 1), key) }
+            assertFailsWith<IllegalArgumentException> { Highlighting(PsiTextRange(0, 1), key) }
         }
     }
 
@@ -443,8 +448,8 @@ class SyntaxExtensionAdapterTest {
         val offset = originalFile.textLength
         val calls = mutableListOf<String>()
         fun extension(expectedPlugin: String) = object : TestExtension() {
-            override fun complete(file: KtFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion>? {
-                assertSame(originalFile, file)
+            override fun complete(file: PsiFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion>? {
+                assertSame(originalFile, file.asK2PsiFile())
                 assertEquals(originalFile.textLength, offset)
                 assertTrue(smart)
                 assertEquals(expectedPlugin, frontend.pluginId)
@@ -452,7 +457,7 @@ class SyntaxExtensionAdapterTest {
                 return null
             }
 
-            override fun lower(file: KtFile, frontend: SyntaxFrontend): KtFile =
+            override fun lower(file: PsiFile, frontend: SyntaxFrontend): PsiFile =
                 fail("Completion must not lower the original source")
         }
 
@@ -465,16 +470,16 @@ class SyntaxExtensionAdapterTest {
     fun `later completion overrides earlier extensions including empty results`() {
         val originalFile = KtPsiFactory(environment.project).createFile("val value = 0")
         val element = originalFile.declarations.single() as KtProperty
-        val custom = listOf(Completion("custom", "custom()", "()", "Unit", element))
+        val custom = listOf(Completion("custom", "custom()", "()", "Unit", element.asKcmlPsiElement()))
         for (result in listOf(emptyList(), custom)) {
             val calls = mutableListOf<String>()
             val earlier = object : TestExtension() {
-                override fun complete(file: KtFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion> =
+                override fun complete(file: PsiFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion> =
                     fail("An earlier completion override must not run")
             }
             val accepting = object : TestExtension() {
-                override fun complete(file: KtFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion> {
-                    assertSame(originalFile, file)
+                override fun complete(file: PsiFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion> {
+                    assertSame(originalFile, file.asK2PsiFile())
                     assertEquals(4, offset)
                     assertFalse(smart)
                     assertEquals("plugin-1", frontend.pluginId)
@@ -483,7 +488,7 @@ class SyntaxExtensionAdapterTest {
                 }
             }
             val declining = object : TestExtension() {
-                override fun complete(file: KtFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion>? {
+                override fun complete(file: PsiFile, offset: Int, smart: Boolean, frontend: SyntaxFrontend): List<Completion>? {
                     assertEquals("plugin-2", frontend.pluginId)
                     calls += "decline"
                     return null
@@ -512,7 +517,7 @@ class SyntaxExtensionAdapterTest {
     @Test
     fun `completion infers PSI names and retains anchors with optional presentation`() {
         val file = KtPsiFactory(environment.project).createFile("val `escaped value` = 0\nval anonymous = fun() {}")
-        val named = file.declarations[0] as KtProperty
+        val named = file.declarations[0].asKcmlPsiElement() as PsiNamedElement
         val completion = Completion.forElement(named)
         assertEquals("escaped value", completion.lookupString)
         assertEquals("escaped value", completion.insertText)
@@ -527,7 +532,7 @@ class SyntaxExtensionAdapterTest {
         assertEquals("Int", custom.typeText)
         assertSame(named, custom.element)
 
-        val unnamed = (file.declarations[1] as KtProperty).initializer as KtNamedFunction
+        val unnamed = (file.declarations[1] as KtProperty).initializer!!.asKcmlPsiElement() as PsiNamedElement
         assertNull(unnamed.name)
         val fallback = Completion.forElement(unnamed)
         assertEquals(unnamed.text, fallback.lookupString)
@@ -540,15 +545,15 @@ class SyntaxExtensionAdapterTest {
         val source = "// \uD83D\uDE00\nfun example() { test }"
         val originalFile = KtPsiFactory(environment.project).createFile(source)
         val start = source.indexOf("test")
-        val whole = TextRange(start, start + 4)
-        val element = originalFile.findElementAt(start)!!
+        val whole = PsiTextRange(start, start + 4)
+        val element = originalFile.findElementAt(start)!!.asKcmlPsiElement()
         assertEquals(whole, element.textRange)
-        val earlier = listOf(InspectionRule(element), InspectionRule(element, InspectionMode.SUPPRESS, TextRange(0, 2)))
+        val earlier = listOf(InspectionRule(element), InspectionRule(element, InspectionMode.SUPPRESS, PsiTextRange(0, 2)))
         val later = listOf(InspectionRule(element, InspectionMode.SUPPRESS), InspectionRule(element))
         val calls = mutableListOf<String>()
         fun extension(expectedPlugin: String, rules: List<InspectionRule>) = object : TestExtension() {
-            override fun inspectionRules(file: KtFile, frontend: SyntaxFrontend): List<InspectionRule> {
-                assertSame(originalFile, file)
+            override fun inspectionRules(file: PsiFile, frontend: SyntaxFrontend): List<InspectionRule> {
+                assertSame(originalFile, file.asK2PsiFile())
                 assertEquals(source, file.text)
                 assertEquals("test", file.text.substring(whole.startOffset, whole.endOffset))
                 assertEquals(expectedPlugin, frontend.pluginId)
@@ -556,7 +561,7 @@ class SyntaxExtensionAdapterTest {
                 return rules
             }
 
-            override fun lower(file: KtFile, frontend: SyntaxFrontend): KtFile =
+            override fun lower(file: PsiFile, frontend: SyntaxFrontend): PsiFile =
                 fail("Inspection rules must not lower the original source")
         }
         val adapter = adapter(extension("plugin-0", earlier), TestNoopExtension(), extension("plugin-2", later))
@@ -565,7 +570,7 @@ class SyntaxExtensionAdapterTest {
         assertEquals(later + earlier, rules)
         (later + earlier).zip(rules).forEach { (expected, actual) -> assertSame(expected, actual) }
         rules.forEach { assertSame(element, it.element) }
-        assertEquals(listOf(whole, whole, whole, TextRange(start, start + 2)), rules.map { it.range })
+        assertEquals(listOf(whole, whole, whole, PsiTextRange(start, start + 2)), rules.map { it.range })
         assertEquals(listOf("plugin-2", "plugin-0"), calls)
         assertEquals(source, originalFile.text)
     }
@@ -574,23 +579,23 @@ class SyntaxExtensionAdapterTest {
     fun `inspection rules default to desugared and validate PSI subranges for every mode`() {
         val factory = KtPsiFactory(environment.project)
         val file = factory.createFile("val value = 0")
-        val element = (file.declarations.single() as KtProperty).nameIdentifier!!
-        val empty = factory.createFile("")
+        val element = (file.declarations.single() as KtProperty).nameIdentifier!!.asKcmlPsiElement()
+        val empty = factory.createFile("").asKcmlPsiFile()
         val rule = InspectionRule(element)
         assertSame(element, rule.element)
-        assertEquals(TextRange(4, 9), rule.range)
+        assertEquals(PsiTextRange(4, 9), rule.range)
         assertNull(rule.rangeInElement)
         assertEquals(InspectionMode.DESUGARED, rule.mode)
         for (mode in InspectionMode.entries) {
             assertEquals(mode, InspectionRule(element, mode).mode)
-            assertEquals(rule.range, InspectionRule(element, mode, TextRange(0, element.textLength)).range)
-            val subrange = TextRange(1, 4)
+            assertEquals(rule.range, InspectionRule(element, mode, PsiTextRange(0, element.text.length)).range)
+            val subrange = PsiTextRange(1, 4)
             val partial = InspectionRule(element, mode, subrange)
             assertSame(subrange, partial.rangeInElement)
-            assertEquals(TextRange(5, 8), partial.range)
+            assertEquals(PsiTextRange(5, 8), partial.range)
             assertFailsWith<IllegalArgumentException> { InspectionRule(empty, mode) }
             assertFailsWith<IllegalArgumentException> { rule.copy(element = empty, mode = mode) }
-            for (range in listOf(TextRange(0, 0), TextRange(5, 5), TextRange(0, 6), TextRange(5, 6))) {
+            for (range in listOf(PsiTextRange(0, 0), PsiTextRange(5, 5), PsiTextRange(0, 6), PsiTextRange(5, 6))) {
                 assertFailsWith<IllegalArgumentException> { InspectionRule(element, mode, range) }
                 assertFailsWith<IllegalArgumentException> { rule.copy(mode = mode, rangeInElement = range) }
             }
@@ -602,16 +607,16 @@ class SyntaxExtensionAdapterTest {
         val source = "// \uD83D\uDE00\nfun example() { test }"
         val originalFile = KtPsiFactory(environment.project).createFile(source)
         val start = source.indexOf("test")
-        val range = TextRange(start, start + 4)
-        val element = originalFile.findElementAt(start)!!
+        val range = PsiTextRange(start, start + 4)
+        val element = originalFile.findElementAt(start)!!.asKcmlPsiElement()
         assertEquals(range, element.textRange)
         val findings = InspectionSeverity.entries.map { Inspection(element, "Prefer foo", it) }
         val earlier = listOf(findings[0], findings[1], findings[0])
         val later = listOf(findings[2], findings[3], findings[0])
         val calls = mutableListOf<String>()
         fun extension(expectedPlugin: String, inspections: List<Inspection>) = object : TestExtension() {
-            override fun inspect(file: KtFile, frontend: SyntaxFrontend): List<Inspection> {
-                assertSame(originalFile, file)
+            override fun inspect(file: PsiFile, frontend: SyntaxFrontend): List<Inspection> {
+                assertSame(originalFile, file.asK2PsiFile())
                 assertEquals(source, file.text)
                 assertEquals("test", file.text.substring(range.startOffset, range.endOffset))
                 assertEquals(expectedPlugin, frontend.pluginId)
@@ -619,10 +624,10 @@ class SyntaxExtensionAdapterTest {
                 return inspections
             }
 
-            override fun inspectionRules(file: KtFile, frontend: SyntaxFrontend): List<InspectionRule> =
+            override fun inspectionRules(file: PsiFile, frontend: SyntaxFrontend): List<InspectionRule> =
                 listOf(InspectionRule(element, InspectionMode.SUPPRESS))
 
-            override fun lower(file: KtFile, frontend: SyntaxFrontend): KtFile =
+            override fun lower(file: PsiFile, frontend: SyntaxFrontend): PsiFile =
                 fail("Custom inspections must not lower the original source")
         }
         val adapter = adapter(extension("plugin-0", earlier), TestNoopExtension(), extension("plugin-2", later))
@@ -643,26 +648,26 @@ class SyntaxExtensionAdapterTest {
     fun `custom inspections default to warning and validate PSI subranges and messages for every severity`() {
         val factory = KtPsiFactory(environment.project)
         val file = factory.createFile("val value = 0")
-        val element = (file.declarations.single() as KtProperty).nameIdentifier!!
-        val empty = factory.createFile("")
+        val element = (file.declarations.single() as KtProperty).nameIdentifier!!.asKcmlPsiElement()
+        val empty = factory.createFile("").asKcmlPsiFile()
         val inspection = Inspection(element, "Prefer foo")
         assertSame(element, inspection.element)
-        assertEquals(TextRange(4, 9), inspection.range)
+        assertEquals(PsiTextRange(4, 9), inspection.range)
         assertNull(inspection.rangeInElement)
         assertEquals("Prefer foo", inspection.message)
         assertEquals(InspectionSeverity.WARNING, inspection.severity)
         for (severity in InspectionSeverity.entries) {
             assertEquals(severity, Inspection(element, "Prefer foo", severity).severity)
             assertEquals(
-                inspection.range, Inspection(element, "Prefer foo", severity, TextRange(0, element.textLength)).range
+                inspection.range, Inspection(element, "Prefer foo", severity, PsiTextRange(0, element.text.length)).range
             )
-            val subrange = TextRange(1, 4)
+            val subrange = PsiTextRange(1, 4)
             val partial = Inspection(element, "Prefer foo", severity, subrange)
             assertSame(subrange, partial.rangeInElement)
-            assertEquals(TextRange(5, 8), partial.range)
+            assertEquals(PsiTextRange(5, 8), partial.range)
             assertFailsWith<IllegalArgumentException> { Inspection(empty, "Prefer foo", severity) }
             assertFailsWith<IllegalArgumentException> { inspection.copy(element = empty, severity = severity) }
-            for (range in listOf(TextRange(0, 0), TextRange(5, 5), TextRange(0, 6), TextRange(5, 6))) {
+            for (range in listOf(PsiTextRange(0, 0), PsiTextRange(5, 5), PsiTextRange(0, 6), PsiTextRange(5, 6))) {
                 assertFailsWith<IllegalArgumentException> { Inspection(element, "Prefer foo", severity, range) }
                 assertFailsWith<IllegalArgumentException> {
                     inspection.copy(rangeInElement = range, severity = severity)
@@ -679,14 +684,15 @@ class SyntaxExtensionAdapterTest {
     fun `inspection ranges are captured before in-place PSI lowering changes offsets and lengths`() {
         val originalFile = KtPsiFactory(environment.project).createFile("val prefix = 0\nval value = 1")
         val prefix = originalFile.declarations[0] as KtProperty
-        val element = originalFile.declarations[1] as KtProperty
-        val subrange = TextRange(4, 9)
+        val nativeElement = originalFile.declarations[1] as KtProperty
+        val element = nativeElement.asKcmlPsiElement()
+        val subrange = PsiTextRange(4, 9)
         val rule = InspectionRule(element)
         val partialRule = InspectionRule(element, rangeInElement = subrange)
         val inspection = Inspection(element, "Prefer foo")
         val partialInspection = Inspection(element, "Prefer foo", rangeInElement = subrange)
-        val whole = element.textRange
-        val partial = subrange.shiftRight(whole.startOffset)
+        val whole = element.textRange!!
+        val partial = PsiTextRange(whole.startOffset + subrange.startOffset, whole.startOffset + subrange.endOffset)
         fun rename(name: PsiElement, text: String) {
             val node = name.node as LeafElement
             val parent = node.treeParent
@@ -694,11 +700,11 @@ class SyntaxExtensionAdapterTest {
             parent.subtreeChanged()
         }
         val extension = object : TestExtension() {
-            override fun lower(file: KtFile, frontend: SyntaxFrontend): KtFile {
-                assertSame(originalFile, file)
+            override fun lower(file: PsiFile, frontend: SyntaxFrontend): PsiFile {
+                assertSame(originalFile, file.asK2PsiFile())
                 ApplicationManager.getApplication().runWriteAction {
                     rename(prefix.nameIdentifier!!, "longerPrefix")
-                    rename(element.nameIdentifier!!, "longerValue")
+                    rename(nativeElement.nameIdentifier!!, "longerValue")
                 }
                 return file
             }
@@ -706,8 +712,8 @@ class SyntaxExtensionAdapterTest {
 
         assertSame(originalFile, adapter(extension).lower(originalFile))
         assertEquals("val longerPrefix = 0\nval longerValue = 1", originalFile.text)
-        assertTrue(element.textRange.startOffset > whole.startOffset)
-        assertTrue(element.textLength > whole.length)
+        assertTrue(element.textRange!!.startOffset > whole.startOffset)
+        assertTrue(element.text.length > whole.length)
         assertEquals(whole, rule.range)
         assertEquals(whole, inspection.range)
         assertEquals(partial, partialRule.range)
@@ -726,19 +732,19 @@ class SyntaxExtensionAdapterTest {
         val lowered = factory.createFile("val lowered = 2")
         val calls = mutableListOf<String>()
         val first = object : TestExtension() {
-            override fun lower(file: KtFile, frontend: SyntaxFrontend): KtFile {
+            override fun lower(file: PsiFile, frontend: SyntaxFrontend): PsiFile {
                 assertEquals("plugin-0", frontend.pluginId)
                 calls += "first"
-                assertSame(original, file)
-                return intermediate
+                assertSame(original, file.asK2PsiFile())
+                return intermediate.asKcmlPsiFile()
             }
         }
         val second = object : TestExtension() {
-            override fun lower(file: KtFile, frontend: SyntaxFrontend): KtFile {
+            override fun lower(file: PsiFile, frontend: SyntaxFrontend): PsiFile {
                 assertEquals("plugin-2", frontend.pluginId)
                 calls += "second"
-                assertSame(intermediate, file)
-                return lowered
+                assertSame(intermediate, file.asK2PsiFile())
+                return lowered.asKcmlPsiFile()
             }
         }
 

@@ -44,6 +44,7 @@ class DefaultExtensionRegistry( // @formatter:off
         extensions[id] = extension
     }
 
+
     override fun unregister(extension: Extension) {
         check(!isFrozen) { "Extension registry is already frozen" }
         extensions -= extension.id

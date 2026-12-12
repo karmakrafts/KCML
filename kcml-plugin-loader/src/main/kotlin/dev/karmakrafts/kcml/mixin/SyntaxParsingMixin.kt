@@ -20,6 +20,7 @@ import dev.karmakrafts.kcml.api.ExperimentalKcmlApi
 import dev.karmakrafts.kcml.api.extension.syntax.GrammarRule
 import dev.karmakrafts.kcml.api.mixin.IndirectMixin
 import dev.karmakrafts.kcml.api.mixin.Inject
+import dev.karmakrafts.kcml.api.mixin.Inject.Order
 import dev.karmakrafts.kcml.api.mixin.ReturnContext
 import dev.karmakrafts.kcml.api.mixin.ThisAware
 import dev.karmakrafts.kcml.api.mixin.returnFromTarget
@@ -29,18 +30,18 @@ import dev.karmakrafts.kcml.hooks.SyntaxHooks
 @OptIn(ExperimentalKcmlApi::class, KCMLHookApi::class)
 @IndirectMixin("org.jetbrains.kotlin.parsing.KotlinParsing")
 internal class SyntaxParsingMixin : ThisAware<Any> {
-    @Inject("parseTopLevelDeclaration", "()V", order = Inject.Order.BEFORE)
+    @Inject("parseTopLevelDeclaration", "()V", order = Order.BEFORE)
     fun parseTopLevelDeclaration(context: ReturnContext<Unit>) {
         if (SyntaxHooks.parse(getThis(), GrammarRule.TOP_LEVEL_DECLARATION)) context.returnFromTarget()
     }
 
-    @Inject("parseMemberDeclaration", "()V", order = Inject.Order.BEFORE)
+    @Inject("parseMemberDeclaration", "()V", order = Order.BEFORE)
     fun parseMemberDeclaration(context: ReturnContext<Unit>) {
         if (SyntaxHooks.parse(getThis(), GrammarRule.MEMBER_DECLARATION)) context.returnFromTarget()
     }
 
     @Inject(
-        "parseTypeRef", "(Lorg/jetbrains/kotlin/com/intellij/psi/tree/TokenSet;ZZ)V", order = Inject.Order.BEFORE
+        "parseTypeRef", "(Lorg/jetbrains/kotlin/com/intellij/psi/tree/TokenSet;ZZ)V", order = Order.BEFORE
     )
     fun parseTypeRef(context: ReturnContext<Unit>) {
         if (SyntaxHooks.parse(getThis(), GrammarRule.TYPE)) context.returnFromTarget()

@@ -33,7 +33,15 @@ class CompilerRuntimePackagingTest {
                         "dev/karmakrafts/kcml/hacks/SyntheticClass.class",
                         "dev/karmakrafts/kcml/hacks/SyntheticDelegateClass.class",
                         "dev/karmakrafts/kcml/hacks/UnsafeUtils.class",
-                        "dev/karmakrafts/kcml/target/KonanTargets.class"
+                        "dev/karmakrafts/kcml/target/KonanTargets.class",
+                        "dev/karmakrafts/kcml/api/psi/PsiApi.class",
+                        "dev/karmakrafts/kcml/api/fir/FirApi.class",
+                        "dev/karmakrafts/kcml/api/ir/IrApi.class",
+                        "dev/karmakrafts/kcml/api/ir/symbol/IrFunctionSymbol.class",
+                        "dev/karmakrafts/kcml/psi/k2/K2PsiApi.class",
+                        "dev/karmakrafts/kcml/fir/k2/K2FirApi.class",
+                        "dev/karmakrafts/kcml/ir/k2/K2IrApi.class",
+                        "dev/karmakrafts/kcml/ir/k2/symbol/K2IrSymbol.class"
                     )) assertTrue(name in classes, "Missing compiler runtime dependency $name")
                     assertTrue(classes.any { it.endsWith("/org/objectweb/asm/ClassWriter.class") })
                 }

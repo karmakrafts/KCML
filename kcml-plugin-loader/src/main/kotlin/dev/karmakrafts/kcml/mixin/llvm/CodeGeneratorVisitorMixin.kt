@@ -19,10 +19,13 @@ package dev.karmakrafts.kcml.mixin.llvm
 import dev.karmakrafts.kcml.api.mixin.Capture
 import dev.karmakrafts.kcml.api.mixin.IndirectMixin
 import dev.karmakrafts.kcml.api.mixin.Inject
+import dev.karmakrafts.kcml.api.mixin.Inject.Order
 import dev.karmakrafts.kcml.api.mixin.Inject.Target
 import dev.karmakrafts.kcml.api.mixin.ReturnContext
 import dev.karmakrafts.kcml.api.mixin.ThisAware
 import dev.karmakrafts.kcml.api.mixin.returnFromTarget
+import dev.karmakrafts.kcml.api.target.NativeCompileTarget
+import dev.karmakrafts.kcml.api.target.OnlyOn
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.hooks.llvm.LLVMHooks
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -39,6 +42,7 @@ import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.objectweb.asm.Opcodes
 
+@OnlyOn(NativeCompileTarget::class)
 @OptIn(ExperimentalForeignApi::class, KCMLHookApi::class)
 @IndirectMixin("org.jetbrains.kotlin.backend.konan.llvm.CodeGeneratorVisitor", -999)
 internal class CodeGeneratorVisitorMixin : ThisAware<Any> {
@@ -55,47 +59,47 @@ internal class CodeGeneratorVisitorMixin : ThisAware<Any> {
         }
     }
 
-    @Inject(name = "visitModuleFragment", order = Inject.Order.BEFORE)
+    @Inject(name = "visitModuleFragment", order = Order.BEFORE)
     fun visitModuleFragment(@Capture declaration: IrModuleFragment, returnContext: ReturnContext<Unit>) {
         if (LLVMHooks.onGenerateElement(getThis(), declaration) != null) returnContext.returnFromTarget()
     }
 
-    @Inject(name = "visitFile", order = Inject.Order.BEFORE)
+    @Inject(name = "visitFile", order = Order.BEFORE)
     fun visitFile(@Capture declaration: IrFile, returnContext: ReturnContext<Unit>) {
         if (LLVMHooks.onGenerateElement(getThis(), declaration) != null) returnContext.returnFromTarget()
     }
 
-    @Inject(name = "visitClass", order = Inject.Order.BEFORE)
+    @Inject(name = "visitClass", order = Order.BEFORE)
     fun visitClass(@Capture declaration: IrClass, returnContext: ReturnContext<Unit>) {
         if (LLVMHooks.onGenerateElement(getThis(), declaration) != null) returnContext.returnFromTarget()
     }
 
-    @Inject(name = "visitSimpleFunction", order = Inject.Order.BEFORE)
+    @Inject(name = "visitSimpleFunction", order = Order.BEFORE)
     fun visitSimpleFunction(@Capture declaration: IrSimpleFunction, returnContext: ReturnContext<Unit>) {
         if (LLVMHooks.onGenerateElement(getThis(), declaration) != null) returnContext.returnFromTarget()
     }
 
-    @Inject(name = "visitConstructor", order = Inject.Order.BEFORE)
+    @Inject(name = "visitConstructor", order = Order.BEFORE)
     fun visitConstructor(@Capture declaration: IrConstructor, returnContext: ReturnContext<Unit>) {
         if (LLVMHooks.onGenerateElement(getThis(), declaration) != null) returnContext.returnFromTarget()
     }
 
-    @Inject(name = "visitAnonymousInitializer", order = Inject.Order.BEFORE)
+    @Inject(name = "visitAnonymousInitializer", order = Order.BEFORE)
     fun visitAnonymousInitializer(@Capture declaration: IrAnonymousInitializer, returnContext: ReturnContext<Unit>) {
         if (LLVMHooks.onGenerateElement(getThis(), declaration) != null) returnContext.returnFromTarget()
     }
 
-    @Inject(name = "visitProperty", order = Inject.Order.BEFORE)
+    @Inject(name = "visitProperty", order = Order.BEFORE)
     fun visitProperty(@Capture declaration: IrProperty, returnContext: ReturnContext<Unit>) {
         if (LLVMHooks.onGenerateElement(getThis(), declaration) != null) returnContext.returnFromTarget()
     }
 
-    @Inject(name = "visitField", order = Inject.Order.BEFORE)
+    @Inject(name = "visitField", order = Order.BEFORE)
     fun visitField(@Capture declaration: IrField, returnContext: ReturnContext<Unit>) {
         if (LLVMHooks.onGenerateElement(getThis(), declaration) != null) returnContext.returnFromTarget()
     }
 
-    @Inject(name = "generateVariable", order = Inject.Order.BEFORE)
+    @Inject(name = "generateVariable", order = Order.BEFORE)
     fun generateVariable(@Capture variable: IrVariable, returnContext: ReturnContext<Unit>) {
         if (LLVMHooks.onGenerateElement(getThis(), variable) != null) returnContext.returnFromTarget()
     }

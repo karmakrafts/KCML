@@ -18,9 +18,12 @@ package dev.karmakrafts.kcml.mixin.llvm
 
 import dev.karmakrafts.kcml.api.mixin.DirectMixin
 import dev.karmakrafts.kcml.api.mixin.RewriteAccess
+import dev.karmakrafts.kcml.api.target.NativeCompileTarget
+import dev.karmakrafts.kcml.api.target.OnlyOn
 import org.jetbrains.kotlin.konan.target.KonanTarget
 import org.objectweb.asm.Opcodes
 
+@OnlyOn(NativeCompileTarget::class)
 @RewriteAccess(Opcodes.ACC_PUBLIC)
 @DirectMixin(target = KonanTarget::class, priority = -999)
 internal class KonanTargetMixin

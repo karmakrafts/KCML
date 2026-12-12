@@ -19,8 +19,11 @@ package dev.karmakrafts.kcml.mixin.wasm
 import dev.karmakrafts.kcml.api.mixin.Capture
 import dev.karmakrafts.kcml.api.mixin.IndirectMixin
 import dev.karmakrafts.kcml.api.mixin.Inject
+import dev.karmakrafts.kcml.api.mixin.Inject.Order
 import dev.karmakrafts.kcml.api.mixin.ReturnContext
 import dev.karmakrafts.kcml.api.mixin.returnFromTarget
+import dev.karmakrafts.kcml.api.target.OnlyOn
+import dev.karmakrafts.kcml.api.target.WasmCompileTarget
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.hooks.wasm.WASMHooks
 import org.jetbrains.kotlin.backend.wasm.WasmBackendContext
@@ -28,10 +31,11 @@ import org.jetbrains.kotlin.backend.wasm.ir2wasm.WasmDeclarationCodegenContext
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.wasm.ir.WasmExpressionBuilder
 
+@OnlyOn(WasmCompileTarget::class)
 @OptIn(KCMLHookApi::class)
 @IndirectMixin("org.jetbrains.kotlin.backend.wasm.ir2wasm.DeclarationGeneratorKt", -999)
 internal object DeclarationGeneratorKtMixin {
-    @Inject(name = "generateConstExpression", order = Inject.Order.BEFORE)
+    @Inject(name = "generateConstExpression", order = Order.BEFORE)
     @JvmStatic
     fun generateConstExpression(
         @Capture expression: IrConst,

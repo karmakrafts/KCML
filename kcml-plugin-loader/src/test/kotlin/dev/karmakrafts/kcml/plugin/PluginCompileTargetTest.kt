@@ -19,7 +19,9 @@ package dev.karmakrafts.kcml.plugin
 import dev.karmakrafts.kcml.api.ExperimentalKcmlApi
 import dev.karmakrafts.kcml.api.InternalKcmlApi
 import dev.karmakrafts.kcml.api.backend.IrBackend
-import dev.karmakrafts.kcml.api.extension.AbstractExtension
+import dev.karmakrafts.kcml.api.config.CompilerConfig
+import dev.karmakrafts.kcml.api.config.CompilerConfigKey
+import dev.karmakrafts.kcml.api.extension.ExtensionDependency
 import dev.karmakrafts.kcml.api.extension.FirExtension
 import dev.karmakrafts.kcml.api.extension.syntax.SyntaxExtension
 import dev.karmakrafts.kcml.api.frontend.FirFrontend
@@ -28,26 +30,32 @@ import dev.karmakrafts.kcml.api.plugin.CompilerPlugin
 import dev.karmakrafts.kcml.api.plugin.InitializationContext
 import dev.karmakrafts.kcml.api.plugin.Plugin
 import dev.karmakrafts.kcml.api.plugin.PreInitializationContext
+import dev.karmakrafts.kcml.api.psi.PsiLexer
 import dev.karmakrafts.kcml.api.target.CompileTarget
 import dev.karmakrafts.kcml.api.target.CompileTargetFactory
 import dev.karmakrafts.kcml.api.target.CompileTargetRegistry
 import dev.karmakrafts.kcml.api.target.CompileTargetType
 import dev.karmakrafts.kcml.api.target.JsCompileTarget
 import dev.karmakrafts.kcml.api.target.JvmCompileTarget
+import dev.karmakrafts.kcml.api.target.NativeBinaryFormat
 import dev.karmakrafts.kcml.api.target.NativeCompileTarget
+import dev.karmakrafts.kcml.api.target.NativePlatform
 import dev.karmakrafts.kcml.api.target.WasmCompileTarget
+import dev.karmakrafts.kcml.api.target.nativeArchitecture
 import dev.karmakrafts.kcml.backend.create
+import dev.karmakrafts.kcml.config.K2CompilerConfig
 import dev.karmakrafts.kcml.extension.FirExtensionAdapter
 import dev.karmakrafts.kcml.hooks.CommonHooks
 import dev.karmakrafts.kcml.hooks.KCMLHookApi
 import dev.karmakrafts.kcml.hooks.llvm.NativeTargetHooks
 import dev.karmakrafts.kcml.log.MessageCollectorLoggerFactory
+import dev.karmakrafts.kcml.target.CompileTargetRegistryImpl
+import dev.karmakrafts.kcml.target.describe
 import dev.karmakrafts.kcml.util.kcmlCompileTarget
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.cli.common.arguments.K2JVMCompilerArguments
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
-import org.jetbrains.kotlin.com.intellij.lexer.Lexer
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.PrivateSessionConstructor
@@ -55,6 +63,7 @@ import org.jetbrains.kotlin.fir.SessionConfiguration
 import org.jetbrains.kotlin.fir.caches.FirCachesFactory
 import org.jetbrains.kotlin.fir.caches.FirThreadUnsafeCachesFactory
 import org.jetbrains.kotlin.konan.config.konanTarget
+import org.jetbrains.kotlin.konan.target.BinaryFormat
 import org.jetbrains.kotlin.konan.target.HostManager
 import org.jetbrains.kotlin.konan.target.KonanTarget
 import org.jetbrains.kotlin.lexer.KotlinLexer
@@ -65,9 +74,6 @@ import org.jetbrains.kotlin.platform.jvm.JvmPlatforms
 import org.jetbrains.kotlin.platform.konan.NativePlatformWithTarget
 import org.jetbrains.kotlin.platform.toTargetPlatform
 import org.jetbrains.kotlin.platform.wasm.WasmPlatforms
-import org.objectweb.asm.ClassWriter
-import org.objectweb.asm.Opcodes
-import java.lang.invoke.MethodHandles
 import java.lang.reflect.Proxy
 import java.nio.file.Files
 import java.nio.file.Path
@@ -81,41 +87,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-private val customKonanTarget: KonanTarget by lazy {
-    val name = "dev/karmakrafts/kcml/plugin/CustomKonanTarget"
-    val writer = ClassWriter(0)
-    writer.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, name, null, "org/jetbrains/kotlin/konan/target/KonanTarget", null)
-    writer.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null).apply {
-        visitCode()
-        visitVarInsn(Opcodes.ALOAD, 0)
-        visitLdcInsn("custom_linux_x64")
-        visitFieldInsn(
-            Opcodes.GETSTATIC,
-            "org/jetbrains/kotlin/konan/target/Family",
-            "LINUX",
-            "Lorg/jetbrains/kotlin/konan/target/Family;"
-        )
-        visitFieldInsn(
-            Opcodes.GETSTATIC,
-            "org/jetbrains/kotlin/konan/target/Architecture",
-            "X64",
-            "Lorg/jetbrains/kotlin/konan/target/Architecture;"
-        )
-        visitInsn(Opcodes.ACONST_NULL)
-        visitMethodInsn(
-            Opcodes.INVOKESPECIAL,
-            "org/jetbrains/kotlin/konan/target/KonanTarget",
-            "<init>",
-            "(Ljava/lang/String;Lorg/jetbrains/kotlin/konan/target/Family;Lorg/jetbrains/kotlin/konan/target/Architecture;Lkotlin/jvm/internal/DefaultConstructorMarker;)V",
-            false
-        )
-        visitInsn(Opcodes.RETURN)
-        visitMaxs(5, 1)
-        visitEnd()
-    }
-    writer.visitEnd()
-    MethodHandles.lookup().defineClass(writer.toByteArray()).getConstructor().newInstance() as KonanTarget
-}
 
 @Plugin("target_wiring_test")
 @OptIn(ExperimentalKcmlApi::class)
@@ -128,7 +99,8 @@ class TargetWiringTestPlugin : CompilerPlugin {
         for (alias in listOf("custom_jvm", "custom_js", "custom_native", "custom_wasm")) {
             registry.register(object : CompileTargetType {
                 override val aliases: Set<String> = setOf(alias)
-            }, CompileTargetFactory {
+            }, CompileTargetFactory { config ->
+                assertEquals(alias, config.targetName)
                 ++creationCount
                 when (alias) {
                     "custom_jvm" -> object : JvmCompileTarget {
@@ -142,7 +114,12 @@ class TargetWiringTestPlugin : CompilerPlugin {
 
                     "custom_native" -> object : NativeCompileTarget {
                         override val name: String = "Custom Native"
-                        override val konanTarget: KonanTarget = customKonanTarget
+                        override val platform = NativePlatform(
+                            "custom_linux_x64",
+                            NativePlatform.Family("LINUX", "kexe", "lib", "so", "lib", "a"),
+                            NativePlatform.Architecture("X64", 64)
+                        )
+                        override val architecture = nativeArchitecture { binaryFormat = NativeBinaryFormat.PE_COFF }
                     }
 
                     else -> object : WasmCompileTarget {
@@ -159,10 +136,11 @@ class TargetWiringTestPlugin : CompilerPlugin {
 
     override fun init(context: InitializationContext) {
         initTarget = context.compileTarget
-        context.extensionRegistry.register(object : AbstractExtension(), SyntaxExtension {
+        context.extensionRegistry.register(object : SyntaxExtension {
             override val id: String = "target"
+            override val dependencies: List<ExtensionDependency> = emptyList()
 
-            override fun createLexer(delegate: Lexer, frontend: SyntaxFrontend): Lexer {
+            override fun createLexer(delegate: PsiLexer, frontend: SyntaxFrontend): PsiLexer {
                 assertSame(initTarget, frontend.compileTarget)
                 return delegate
             }
@@ -205,15 +183,38 @@ class PluginCompileTargetTest {
     }
 
     @Test
+    fun `target selection checks the matching type's compiler configuration predicate`() {
+        val enabled = CompilerConfigKey<Boolean>("enabled")
+        val conditionalType = object : CompileTargetType {
+            override val aliases: Set<String> = setOf("conditional_jvm")
+
+            override fun isSelected(config: CompilerConfig): Boolean = config[enabled] == true
+        }
+        val target = object : JvmCompileTarget {
+            override val name: String = "Conditional JVM"
+            override val type: CompileTargetType = conditionalType
+            override val isAndroid: Boolean = false
+        }
+        val registry = CompileTargetRegistryImpl()
+        registry.register(conditionalType) { target }
+        val config = K2CompilerConfig(CompilerConfiguration().apply { kcmlCompileTarget = "conditional_jvm" })
+
+        assertFailsWith<NoSuchElementException> { registry.createTarget(config) }
+        config.put(enabled, true)
+        assertSame(target, registry.createTarget(config))
+    }
+
+    @Test
     @OptIn(PrivateSessionConstructor::class, SessionConfiguration::class)
     fun `frontends retain the selected custom target`() = withTarget("custom_jvm") { config, plugin ->
         val lexer = KotlinLexer()
         assertSame(lexer, PluginLoaderImpl.syntaxAdapterOrNull!!.createLexer(lexer))
-        val extension = object : AbstractExtension(), FirExtension {
+        val extension = object : FirExtension {
             override val id: String = "target"
 
-            override fun hasPackage(frontend: FirFrontend, packageFqName: FqName): Boolean {
+            override fun hasPackage(frontend: FirFrontend, packageName: String): Boolean {
                 assertSame(plugin.initTarget, frontend.compileTarget)
+                assertEquals("test", packageName)
                 return true
             }
         }
@@ -243,10 +244,11 @@ class PluginCompileTargetTest {
     @Test
     fun `Native backend accepts custom Konan platform`() = withTarget("custom_native") { config, plugin ->
         val target = plugin.initTarget as NativeCompileTarget
-        val backend = backend(config, NativePlatformWithTarget(target.konanTarget).toTargetPlatform())
+        val konanTarget = checkNotNull(PluginLoaderImpl.konanTargetOrNull)
+        val backend = backend(config, NativePlatformWithTarget(konanTarget).toTargetPlatform())
         assertSame(target, backend.compileTarget)
-        assertSame(target.konanTarget, (backend.compileTarget as NativeCompileTarget).konanTarget)
-        assertEquals(target.konanTarget.name, config.konanTarget)
+        assertEquals(target.platform, konanTarget.describe())
+        assertEquals(target.platform.name, config.konanTarget)
     }
 
     @Test
@@ -281,15 +283,18 @@ class PluginCompileTargetTest {
     }
 
     @Test
-    fun `native target hooks are scoped to the current compilation`() = withTarget("custom_native") { _, plugin ->
-        val target = (plugin.initTarget as NativeCompileTarget).konanTarget
+    fun `native target hooks are scoped to the current compilation`() = withTarget("custom_native") { _, _ ->
+        val target = checkNotNull(PluginLoaderImpl.konanTargetOrNull)
         assertSame(target, NativeTargetHooks.onGetTargetValues()!!.single { it.name == target.name })
         assertSame(target, NativeTargetHooks.onGetEnabled(HostManager())!!.single { it.name == target.name })
         assertFalse(KonanTarget.predefinedTargets.containsKey(target.name))
+        assertEquals(BinaryFormat.PE_COFF, NativeTargetHooks.onBinaryFormat(target))
+        assertNull(NativeTargetHooks.onBinaryFormat(KonanTarget.LINUX_X64))
 
         CommonHooks.onExecImpl(K2JVMCompiler(), K2JVMCompilerArguments())
 
         assertNull(PluginLoaderImpl.compileTargetOrNull)
+        assertNull(PluginLoaderImpl.konanTargetOrNull)
         assertNull(NativeTargetHooks.onGetTargetValues())
         assertNull(NativeTargetHooks.onGetEnabled(HostManager()))
         val config = CompilerConfiguration().apply { kcmlCompileTarget = "jvm" }

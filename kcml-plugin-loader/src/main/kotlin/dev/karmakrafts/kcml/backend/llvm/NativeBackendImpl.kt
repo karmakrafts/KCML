@@ -31,7 +31,7 @@ import org.jetbrains.kotlin.config.CompilerConfiguration
 internal class NativeBackendImpl( // @formatter:off
     pluginId: String,
     context: IrPluginContext,
-    override val config: CompilerConfiguration,
+    config: CompilerConfiguration,
     loggerFactory: LoggerFactory,
     logger: Logger,
     loader: PluginLoader

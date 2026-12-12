@@ -17,11 +17,13 @@
 package dev.karmakrafts.kcml.backend.js
 
 import dev.karmakrafts.kcml.api.backend.js.LateJsBackend
+import dev.karmakrafts.kcml.api.config.CompilerConfig
 import dev.karmakrafts.kcml.api.log.Logger
 import dev.karmakrafts.kcml.api.log.LoggerFactory
 import dev.karmakrafts.kcml.api.plugin.PluginLoader
 import dev.karmakrafts.kcml.api.target.JsCompileTarget
 import dev.karmakrafts.kcml.api.target.OnlyOn
+import dev.karmakrafts.kcml.config.K2CompilerConfig
 import dev.karmakrafts.kcml.log.MessageCollectorLoggerFactory
 import dev.karmakrafts.kcml.plugin.PluginLoaderImpl
 import org.jetbrains.kotlin.config.MessageCollectorAccess
@@ -30,9 +32,12 @@ import org.jetbrains.kotlin.ir.backend.js.JsIrBackendContext
 
 @OnlyOn(JsCompileTarget::class)
 internal class LateJsBackendImpl(
-    override val pluginId: String, override val context: JsIrBackendContext, override val loader: PluginLoader
+    override val pluginId: String, private val context: JsIrBackendContext, override val loader: PluginLoader
 ) : LateJsBackend {
-    override val compileTarget: JsCompileTarget by lazy { PluginLoaderImpl.getCompileTarget(config) as JsCompileTarget }
+    override val config: CompilerConfig = K2CompilerConfig(context.configuration)
+    override val compileTarget: JsCompileTarget by lazy {
+        PluginLoaderImpl.getCompileTarget(context.configuration) as JsCompileTarget
+    }
 
     @OptIn(MessageCollectorAccess::class)
     override val loggerFactory: LoggerFactory by lazy {

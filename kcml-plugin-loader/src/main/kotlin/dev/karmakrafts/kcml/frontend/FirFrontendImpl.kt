@@ -21,13 +21,9 @@ import dev.karmakrafts.kcml.api.log.Logger
 import dev.karmakrafts.kcml.api.log.LoggerFactory
 import dev.karmakrafts.kcml.api.plugin.PluginLoader
 import dev.karmakrafts.kcml.api.target.CompileTarget
-import org.jetbrains.kotlin.config.CompilerConfiguration
-import org.jetbrains.kotlin.fir.FirSession
 
 internal class FirFrontendImpl( // @formatter:off
     override val pluginId: String,
-    override val session: FirSession,
-    override val config: CompilerConfiguration,
     override val loggerFactory: LoggerFactory,
     override val logger: Logger,
     override val loader: PluginLoader,

@@ -17,6 +17,7 @@
 package dev.karmakrafts.kcml.target
 
 import dev.karmakrafts.kcml.api.InternalKcmlApi
+import dev.karmakrafts.kcml.api.config.CompilerConfig
 import dev.karmakrafts.kcml.api.target.CommonCompileTarget
 import dev.karmakrafts.kcml.api.target.CompileTarget
 import dev.karmakrafts.kcml.api.target.CompileTargetFactory
@@ -26,8 +27,7 @@ import dev.karmakrafts.kcml.api.target.JsCompileTarget
 import dev.karmakrafts.kcml.api.target.JvmCompileTarget
 import dev.karmakrafts.kcml.api.target.NativeCompileTarget
 import dev.karmakrafts.kcml.api.target.WasmCompileTarget
-import dev.karmakrafts.kcml.util.kcmlCompileTarget
-import org.jetbrains.kotlin.config.CompilerConfiguration
+import dev.karmakrafts.kcml.config.K2CompilerConfig
 import org.jetbrains.kotlin.konan.config.konanTarget
 import org.jetbrains.kotlin.konan.target.KonanTarget
 import java.util.concurrent.ConcurrentHashMap
@@ -39,13 +39,14 @@ class CompileTargetRegistryImpl : CompileTargetRegistry {
     init {
         factories[CommonCompileTarget] = CompileTargetFactory { CommonCompileTargetImpl }
         factories[JvmCompileTarget] = CompileTargetFactory { config ->
-            JvmCompileTargetImpl(config.kcmlCompileTarget == "android")
+            JvmCompileTargetImpl(config.targetName == "android")
         }
         factories[NativeCompileTarget] = CompileTargetFactory { config ->
+            val configuration = (config as K2CompilerConfig).configuration
             val konanTarget =
-                NativeTargetConfiguration.get(config)?.target ?: KonanTarget.predefinedTargets[config.konanTarget]
+                NativeTargetConfiguration.get(configuration)?.target ?: KonanTarget.predefinedTargets[configuration.konanTarget]
                 ?: error("Could not determine Konan target for KCML native backend")
-            NativeCompileTargetImpl(konanTarget)
+            NativeCompileTargetImpl(konanTarget.describe())
         }
         factories[JsCompileTarget] = CompileTargetFactory { JsCompileTargetImpl }
         factories[WasmCompileTarget] = CompileTargetFactory { WasmCompileTargetImpl }
@@ -61,18 +62,15 @@ class CompileTargetRegistryImpl : CompileTargetRegistry {
         factories -= target
     }
 
-    override fun createTarget(type: CompileTargetType, config: CompilerConfiguration): CompileTarget {
+    override fun createTarget(type: CompileTargetType, config: CompilerConfig): CompileTarget {
         return requireNotNull(factories[type]) { "No compile target factory registered for type $type" }(config)
     }
 
-    override fun createTarget(config: CompilerConfiguration): CompileTarget {
-        val compileTargetName = requireNotNull(
-            config.kcmlCompileTarget ?: if (config.konanTarget != null) "native" else null
-        ) { "KCML compile target not specified" }
-        val targetType =
-            factories.keys.firstOrNull { type -> compileTargetName in type.aliases && type.isSelected(config) }
-                ?: NativeCompileTarget.takeIf { NativeTargetConfiguration.get(config) != null }
-                ?: throw NoSuchElementException("No compile target registered for '$compileTargetName'")
+    override fun createTarget(config: CompilerConfig): CompileTarget {
+        val compileTargetName = requireNotNull(config.targetName) { "KCML compile target not specified" }
+        val targetType = factories.keys.firstOrNull { type -> compileTargetName in type.aliases && type.isSelected(config) }
+            ?: NativeCompileTarget.takeIf { config is K2CompilerConfig && NativeTargetConfiguration.get(config.configuration) != null }
+            ?: throw NoSuchElementException("No compile target registered for '$compileTargetName'")
         return createTarget(targetType, config)
     }
 }
