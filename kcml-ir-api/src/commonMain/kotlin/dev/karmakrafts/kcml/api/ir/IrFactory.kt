@@ -18,6 +18,7 @@ package dev.karmakrafts.kcml.api.ir
 
 import dev.karmakrafts.kcml.api.ir.element.IrBody
 import dev.karmakrafts.kcml.api.ir.element.IrCall
+import dev.karmakrafts.kcml.api.ir.element.IrClass
 import dev.karmakrafts.kcml.api.ir.element.IrConstant
 import dev.karmakrafts.kcml.api.ir.element.IrDeclarationContainer
 import dev.karmakrafts.kcml.api.ir.element.IrElement
@@ -26,9 +27,10 @@ import dev.karmakrafts.kcml.api.ir.element.IrField
 import dev.karmakrafts.kcml.api.ir.element.IrFile
 import dev.karmakrafts.kcml.api.ir.element.IrFunction
 import dev.karmakrafts.kcml.api.ir.element.IrStatement
-import dev.karmakrafts.kcml.api.ir.element.IrSymbol
 import dev.karmakrafts.kcml.api.ir.element.IrType
 import dev.karmakrafts.kcml.api.ir.element.IrValueDeclaration
+import dev.karmakrafts.kcml.api.ir.symbol.IrClassSymbol
+import dev.karmakrafts.kcml.api.ir.symbol.IrFunctionSymbol
 
 /**
  * Builds executable IR in one compilation context. Use inputs from that context only.
@@ -36,20 +38,33 @@ import dev.karmakrafts.kcml.api.ir.element.IrValueDeclaration
  * The caller is responsible for producing well-typed IR with visible, in-scope references.
  */
 public interface IrFactory {
-    /** Resolves [type] to its non-null Kotlin IR type in this compilation. */
-    public fun builtinType(type: IrBuiltinType): IrType
+    /**
+     * Resolves declarations used by generated code by recording lookups from a virtual built-ins file.
+     *
+     * @throws IllegalStateException if this factory has no lookup context.
+     */
+    public val builtInsFinder: IrDeclarationFinder
+
+    /**
+     * Resolves declarations, recording lookups from [source].
+     *
+     * @throws IllegalStateException if this factory has no lookup context.
+     */
+    public fun getFinderForSource(source: IrFile): IrDeclarationFinder
 
     /**
      * Looks up a class, recording the lookup from [fromFile]. Use an empty [packageName] for the root
      * package and a dot-separated [relativeName] for a nested class. Returns null if no class is found.
      */
-    public fun findClass(fromFile: IrFile, packageName: String, relativeName: String): IrSymbol?
+    public fun findClass(fromFile: IrFile, packageName: String, relativeName: String): IrClassSymbol? =
+        getFinderForSource(fromFile).findClass(packageName, relativeName)
 
     /**
      * Looks up top-level functions named [name], including overloads, recording the lookup from [fromFile].
      * Use an empty [packageName] for the root package. Returns an empty list if no functions are found.
      */
-    public fun findTopLevelFunctions(fromFile: IrFile, packageName: String, name: String): List<IrSymbol>
+    public fun findTopLevelFunctions(fromFile: IrFile, packageName: String, name: String): List<IrFunctionSymbol> =
+        getFinderForSource(fromFile).findFunctions(packageName, name)
 
     /**
      * Attaches a private function with [name] and [returnType] to a file or class [owner].
@@ -59,6 +74,21 @@ public interface IrFactory {
     public fun createFunction(
         owner: IrDeclarationContainer, name: String, returnType: IrType, parameters: List<IrParameter> = emptyList()
     ): IrFunction
+
+    /**
+     * Adds a private primary constructor to an [owner] that is an object without a constructor.
+     * Delegates to its superclass's parameterless constructor and runs the instance initializers.
+     */
+    public fun createDefaultObjectConstructor(owner: IrClass): IrFunction
+
+    /** Creates an expression that reads the singleton instance of [owner], which must be an object. */
+    public fun createGetObject(owner: IrClass): IrExpression
+
+    /**
+     * Wraps a local non-suspend [function] with only regular parameters and no type parameters
+     * in a lambda expression. The function must not also appear elsewhere in the tree.
+     */
+    public fun createFunctionExpression(function: IrFunction): IrExpression
 
     /** Creates a block body containing [statements] in execution order. */
     public fun createBlockBody(statements: List<IrStatement>): IrBody
@@ -93,7 +123,7 @@ public interface IrFactory {
      * This does not create `this` or `super` delegation.
      */
     public fun createCall(
-        target: IrSymbol,
+        target: IrFunctionSymbol,
         arguments: List<IrExpression?>,
         typeArguments: List<IrType> = emptyList(),
         resultType: IrType? = null

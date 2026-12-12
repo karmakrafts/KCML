@@ -26,11 +26,14 @@ class IrApiTest {
     @Test
     fun companionKeepsTheFirstProvider() {
         val first = IllegalStateException("first provider")
+        val firstBuiltinTypes = IllegalStateException("first provider built-in types")
         val provider = object : IrApi {
             override val factory: IrFactory get() = throw first
+            override val builtinTypes: BuiltinIrTypes get() = throw firstBuiltinTypes
         }
 
         assertFailsWith<IllegalStateException> { IrApi.factory }
+        assertFailsWith<IllegalStateException> { IrApi.builtinTypes }
         val selfInstall = assertFailsWith<IllegalArgumentException> { IrApi.init(IrApi) }
         assertContains(selfInstall.message.orEmpty(), "IrApi")
         IrApi.init(provider)
@@ -39,9 +42,11 @@ class IrApiTest {
         val secondInstall = assertFailsWith<IllegalStateException> {
             IrApi.init(object : IrApi {
                 override val factory: IrFactory get() = error("replacement provider")
+                override val builtinTypes: BuiltinIrTypes get() = error("replacement provider")
             })
         }
         assertContains(secondInstall.message.orEmpty(), "IrApi")
         assertSame(first, assertFailsWith<IllegalStateException> { IrApi.factory })
+        assertSame(firstBuiltinTypes, assertFailsWith<IllegalStateException> { IrApi.builtinTypes })
     }
 }
