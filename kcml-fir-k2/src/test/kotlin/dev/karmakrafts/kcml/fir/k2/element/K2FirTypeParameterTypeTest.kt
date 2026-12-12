@@ -16,6 +16,8 @@
 
 package dev.karmakrafts.kcml.fir.k2.element
 
+import dev.karmakrafts.kcml.fir.k2.symbol.asK2FirSymbol
+
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
 import kotlin.test.Test

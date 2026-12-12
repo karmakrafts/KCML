@@ -20,7 +20,7 @@ import dev.karmakrafts.kcml.api.fir.FirCallableId
 import dev.karmakrafts.kcml.api.fir.FirClassId
 import dev.karmakrafts.kcml.api.fir.FirMemberGenerationContext
 import dev.karmakrafts.kcml.api.fir.FirNestedClassGenerationContext
-import dev.karmakrafts.kcml.fir.k2.element.asKcmlFirSymbol
+import dev.karmakrafts.kcml.fir.k2.symbol.asKcmlFirSymbol
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.name.CallableId
@@ -37,11 +37,14 @@ fun ClassId.asKcmlFirClassId(): FirClassId = FirClassId(packageFqName.asString()
 fun FirClassId.asK2ClassId(): ClassId = ClassId(FqName(packageName), FqName(relativeClassName), isLocal)
 
 /** Copies a non-local callable identifier. */
-@OptIn(ClassIdBasedLocality::class)
 fun CallableId.asKcmlFirCallableId(): FirCallableId {
-    require(!isLocal) { "Local callable IDs are not supported by FirCallableId" }
-    return FirCallableId(packageName.asString(), callableName.asString(), className?.asString())
+    return requireNotNull(asKcmlFirCallableIdOrNull()) { "Local callable IDs are not supported by FirCallableId" }
 }
+
+/** Copies a compiler callable identifier, or returns `null` if it is outside KCML's non-local generation scope. */
+@OptIn(ClassIdBasedLocality::class)
+fun CallableId.asKcmlFirCallableIdOrNull(): FirCallableId? =
+    if (isLocal) null else FirCallableId(packageName.asString(), callableName.asString(), className?.asString())
 
 /** Recreates a non-local compiler callable identifier. */
 fun FirCallableId.asK2CallableId(): CallableId {

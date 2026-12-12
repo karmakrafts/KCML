@@ -21,17 +21,18 @@ import dev.karmakrafts.kcml.api.fir.FirClassKind
 import dev.karmakrafts.kcml.api.fir.FirDeclarationStatus
 import dev.karmakrafts.kcml.api.fir.FirModality
 import dev.karmakrafts.kcml.api.fir.FirParameter
-import dev.karmakrafts.kcml.api.fir.FirSymbol
 import dev.karmakrafts.kcml.api.fir.FirVisibility
+import dev.karmakrafts.kcml.api.fir.element.FirClass
 import dev.karmakrafts.kcml.api.fir.element.FirClassLikeType
 import dev.karmakrafts.kcml.api.fir.element.FirType
 import dev.karmakrafts.kcml.api.fir.element.FirTypeParameterType
 import dev.karmakrafts.kcml.api.fir.element.FirTypeProjection
 import dev.karmakrafts.kcml.api.fir.element.FirTypeRef
+import dev.karmakrafts.kcml.api.fir.symbol.FirClassSymbol
 import dev.karmakrafts.kcml.fir.k2.element.asK2FirElement
-import dev.karmakrafts.kcml.fir.k2.element.asK2FirSymbol
 import dev.karmakrafts.kcml.fir.k2.element.asK2FirType
-import dev.karmakrafts.kcml.fir.k2.element.asKcmlFirSymbol
+import dev.karmakrafts.kcml.fir.k2.symbol.asK2FirSymbol
+import dev.karmakrafts.kcml.fir.k2.symbol.asKcmlFirSymbol
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -142,9 +143,6 @@ class K2FirFactoryTest {
         assertEquals(symbol, assertIs<FirTypeParameterType>(parameter).symbol)
         assertIs<ConeTypeParameterType>(parameter.asK2FirType())
         assertFalse(factory.createTypeParameterType(symbol).isMarkedNullable)
-        assertFailsWith<IllegalArgumentException> {
-            factory.createTypeParameterType(factory.createTopLevelClass("sample", "NotATypeParameter").symbol)
-        }
     }
 
     @Test
@@ -255,7 +253,10 @@ class K2FirFactoryTest {
     fun rejectsInvalidNamesAndUnsupportedInputs() {
         assertFailsWith<IllegalArgumentException> { factory.createTopLevelClass("invalid..package", "Type") }
         assertFailsWith<IllegalArgumentException> { factory.createTopLevelClass("sample", "Outer.Inner") }
-        assertFailsWith<IllegalArgumentException> { factory.createConstructor(object : FirSymbol {}) }
+        val foreignSymbol = object : FirClassSymbol {
+            override val owner: FirClass? = null
+        }
+        assertFailsWith<IllegalArgumentException> { factory.createConstructor(foreignSymbol) }
         val foreignType = object : FirType {
             override val isMarkedNullable: Boolean = false
             override val isArray: Boolean = false
@@ -269,9 +270,6 @@ class K2FirFactoryTest {
         assertFailsWith<IllegalArgumentException> {
             factory.createClassType("kotlin", "Array", typeArguments = listOf(FirTypeProjection.Out(foreignType)))
         }
-        val validType = factory.createClassType("kotlin", "String")
-        val notAClass = factory.createTopLevelFunction("sample", "test", validType).symbol
-        assertFailsWith<IllegalArgumentException> { factory.createConstructor(notAClass) }
     }
 
     @Test
@@ -284,6 +282,10 @@ class K2FirFactoryTest {
 
                     import fixture.generated.generatedExtension
 
+                    @Target(AnnotationTarget.CLASS)
+                    annotation class GenerateMembers
+
+                    @GenerateMembers
                     class Host<T>
 
                     fun callExtension(): Int = "receiver".generatedExtension()

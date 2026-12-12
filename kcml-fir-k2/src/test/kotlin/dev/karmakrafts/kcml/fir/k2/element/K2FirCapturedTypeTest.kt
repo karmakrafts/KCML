@@ -36,9 +36,7 @@ class K2FirCapturedTypeTest {
         val text = StandardClassIds.String.constructClassLikeType()
         val withLowerBound = ConeCapturedType(
             constructor = ConeCapturedTypeConstructor(
-                ConeKotlinTypeProjectionIn(text),
-                text,
-                CaptureStatus.FROM_EXPRESSION
+                ConeKotlinTypeProjectionIn(text), text, CaptureStatus.FROM_EXPRESSION
             )
         )
         val bounded = assertIs<K2FirCapturedType>(withLowerBound.asKcmlFirType())

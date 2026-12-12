@@ -17,6 +17,8 @@
 package dev.karmakrafts.kcml.fir.k2.element
 
 import dev.karmakrafts.kcml.api.fir.FirParameter
+import dev.karmakrafts.kcml.api.fir.element.FirValueParameter
+import dev.karmakrafts.kcml.fir.k2.symbol.asK2FirSymbol
 import org.jetbrains.kotlin.fir.declarations.FirNamedFunction
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,17 +27,17 @@ import kotlin.test.assertSame
 
 class K2DeclarationTest {
     @Test
-    fun fallsBackToTheBaseDeclarationForAValueParameter() {
+    fun wrapsValueParametersAndTheirBoundSymbols() {
         val factory = createElementTestFactory()
         val owner = factory.createTopLevelClass("sample", "Owner")
         val text = factory.createClassType("kotlin", "String")
         val function = factory.createMemberFunction(owner.symbol, "read", text, listOf(FirParameter("input", text)))
         val native = assertIs<FirNamedFunction>(function.asK2FirElement()).valueParameters.single()
-        val wrapped = assertIs<K2Declaration<*>>(native.asKcmlFirElement())
+        val wrapped = assertIs<FirValueParameter>(native.asKcmlFirElement())
 
-        assertEquals(K2Declaration::class, wrapped::class)
         assertEquals(wrapped, function.valueParameters.single())
         assertSame(native, wrapped.asK2FirElement())
         assertSame(native.symbol, wrapped.symbol.asK2FirSymbol())
+        assertEquals(wrapped, wrapped.symbol.owner)
     }
 }

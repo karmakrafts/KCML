@@ -16,14 +16,21 @@
 
 package dev.karmakrafts.kcml.fir.k2.element
 
-import dev.karmakrafts.kcml.api.fir.FirSymbol
+import dev.karmakrafts.kcml.api.fir.element.FirDeclaration
+import dev.karmakrafts.kcml.api.fir.symbol.FirClassSymbol
+import dev.karmakrafts.kcml.api.fir.symbol.FirSymbol
+import dev.karmakrafts.kcml.fir.k2.symbol.asK2FirSymbol
+import dev.karmakrafts.kcml.fir.k2.symbol.asKcmlFirSymbol
+import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 class K2FirSymbolTest {
@@ -32,9 +39,12 @@ class K2FirSymbolTest {
         val id = ClassId.topLevel(FqName("sample.Owner"))
         val symbol = FirRegularClassSymbol(id)
         val wrapper = symbol.asKcmlFirSymbol()
-        val sameSymbol = symbol.asKcmlFirSymbol()
+        val generic: FirBasedSymbol<*> = symbol
+        val sameSymbol = generic.asKcmlFirSymbol()
 
         assertSame(symbol, wrapper.asK2FirSymbol())
+        assertIs<FirClassSymbol>(sameSymbol)
+        assertNull(wrapper.owner)
         assertEquals(wrapper, sameSymbol)
         assertEquals(wrapper.hashCode(), sameSymbol.hashCode())
         assertNotEquals(wrapper, FirRegularClassSymbol(id).asKcmlFirSymbol())
@@ -42,7 +52,9 @@ class K2FirSymbolTest {
 
     @Test
     fun rejectsSymbolsFromOtherProviders() {
-        val symbol = object : FirSymbol {}
+        val symbol = object : FirSymbol {
+            override val owner: FirDeclaration? = null
+        }
         assertFailsWith<IllegalArgumentException> { symbol.asK2FirSymbol() }
     }
 }

@@ -29,7 +29,7 @@ class K2FirExpressionTest {
         val first = buildBlock { statements += grandchild }
         val second = buildBlock {}
         val block = buildBlock { statements += listOf(first, second) }
-        val wrapped = assertIs<K2FirExpression>(block.asKcmlFirElement())
+        val wrapped = assertIs<K2FirExpression<*>>(block.asKcmlFirElement())
 
         assertSame(block, wrapped.asK2FirElement())
         assertEquals(listOf(first, second), wrapped.children.map { it.asK2FirElement() })

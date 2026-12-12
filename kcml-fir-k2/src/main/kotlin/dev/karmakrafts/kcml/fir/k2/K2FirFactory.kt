@@ -21,7 +21,6 @@ import dev.karmakrafts.kcml.api.fir.FirDeclarationStatus
 import dev.karmakrafts.kcml.api.fir.FirFactory
 import dev.karmakrafts.kcml.api.fir.FirModality
 import dev.karmakrafts.kcml.api.fir.FirParameter
-import dev.karmakrafts.kcml.api.fir.FirSymbol
 import dev.karmakrafts.kcml.api.fir.FirVisibility
 import dev.karmakrafts.kcml.api.fir.element.FirClass
 import dev.karmakrafts.kcml.api.fir.element.FirConstructor
@@ -30,12 +29,14 @@ import dev.karmakrafts.kcml.api.fir.element.FirProperty
 import dev.karmakrafts.kcml.api.fir.element.FirType
 import dev.karmakrafts.kcml.api.fir.element.FirTypeParameterType
 import dev.karmakrafts.kcml.api.fir.element.FirTypeProjection
+import dev.karmakrafts.kcml.api.fir.symbol.FirClassSymbol
+import dev.karmakrafts.kcml.api.fir.symbol.FirTypeParameterSymbol
 import dev.karmakrafts.kcml.fir.k2.element.K2FirTypeParameterType
-import dev.karmakrafts.kcml.fir.k2.element.asK2FirSymbol
 import dev.karmakrafts.kcml.fir.k2.element.asK2FirType
 import dev.karmakrafts.kcml.fir.k2.element.asK2FirTypeProjection
 import dev.karmakrafts.kcml.fir.k2.element.asKcmlFirElement
 import dev.karmakrafts.kcml.fir.k2.element.asKcmlFirType
+import dev.karmakrafts.kcml.fir.k2.symbol.asK2FirSymbol
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
@@ -54,7 +55,6 @@ import org.jetbrains.kotlin.fir.plugin.createNestedClass
 import org.jetbrains.kotlin.fir.plugin.createTopLevelClass
 import org.jetbrains.kotlin.fir.plugin.createTopLevelFunction
 import org.jetbrains.kotlin.fir.plugin.createTopLevelProperty
-import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeClassLikeTypeImpl
 import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
 import org.jetbrains.kotlin.fir.types.toLookupTag
@@ -63,7 +63,6 @@ import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.fir.extensions.FirExtension as KotlinFirExtension
-import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol as KotlinFirClassSymbol
 
 @OptIn(ExperimentalTopLevelDeclarationsGenerationApi::class)
 internal class K2FirFactory( // @formatter:off
@@ -78,10 +77,8 @@ internal class K2FirFactory( // @formatter:off
         return ConeClassLikeTypeImpl(id.toLookupTag(), arguments, nullable).asKcmlFirType()
     }
 
-    override fun createTypeParameterType(symbol: FirSymbol, nullable: Boolean): FirTypeParameterType {
-        val parameter = requireNotNull(symbol.asK2FirSymbol() as? FirTypeParameterSymbol) {
-            "Expected a K2 FIR type parameter symbol"
-        }
+    override fun createTypeParameterType(symbol: FirTypeParameterSymbol, nullable: Boolean): FirTypeParameterType {
+        val parameter = symbol.asK2FirSymbol()
         return K2FirTypeParameterType(ConeTypeParameterType(parameter.toLookupTag(), nullable))
     }
 
@@ -95,13 +92,13 @@ internal class K2FirFactory( // @formatter:off
     }
 
     override fun createNestedClass(
-        owner: FirSymbol, name: String, kind: FirClassKind, superTypes: List<FirType>, status: FirDeclarationStatus
-    ): FirClass = extension.createNestedClass(owner.requireClassSymbol(), identifier(name), key, kind.asK2Kind()) {
+        owner: FirClassSymbol, name: String, kind: FirClassKind, superTypes: List<FirType>, status: FirDeclarationStatus
+    ): FirClass = extension.createNestedClass(owner.asK2FirSymbol(), identifier(name), key, kind.asK2Kind()) {
         configureClass(kind, superTypes, status)
     }.asKcmlFirElement() as FirClass
 
-    override fun createCompanionObject(owner: FirSymbol, superTypes: List<FirType>): FirClass =
-        extension.createCompanionObject(owner.requireClassSymbol(), key) {
+    override fun createCompanionObject(owner: FirClassSymbol, superTypes: List<FirType>): FirClass =
+        extension.createCompanionObject(owner.asK2FirSymbol(), key) {
             superTypes.forEach { superType(it.asK2FirType()) }
         }.asKcmlFirElement() as FirClass
 
@@ -122,7 +119,7 @@ internal class K2FirFactory( // @formatter:off
     }
 
     override fun createMemberFunction(
-        owner: FirSymbol,
+        owner: FirClassSymbol,
         name: String,
         returnType: FirType,
         parameters: List<FirParameter>,
@@ -130,7 +127,7 @@ internal class K2FirFactory( // @formatter:off
         extensionReceiverType: FirType?,
         generateBodyStub: Boolean
     ): FirFunction =
-        extension.createMemberFunction(owner.requireClassSymbol(), key, identifier(name), returnType.asK2FirType()) {
+        extension.createMemberFunction(owner.asK2FirSymbol(), key, identifier(name), returnType.asK2FirType()) {
             configureFunction(parameters, status, extensionReceiverType, generateBodyStub)
         }.asKcmlFirElement() as FirFunction
 
@@ -152,7 +149,7 @@ internal class K2FirFactory( // @formatter:off
     }
 
     override fun createMemberProperty(
-        owner: FirSymbol,
+        owner: FirClassSymbol,
         name: String,
         type: FirType,
         isVal: Boolean,
@@ -161,19 +158,19 @@ internal class K2FirFactory( // @formatter:off
         extensionReceiverType: FirType?,
         generateInitializerStub: Boolean
     ): FirProperty = extension.createMemberProperty(
-        owner.requireClassSymbol(), key, identifier(name), type.asK2FirType(), isVal, hasBackingField
+        owner.asK2FirSymbol(), key, identifier(name), type.asK2FirType(), isVal, hasBackingField
     ) {
         configureProperty(hasBackingField, status, extensionReceiverType, generateInitializerStub)
     }.asKcmlFirElement() as FirProperty
 
     override fun createConstructor(
-        owner: FirSymbol,
+        owner: FirClassSymbol,
         parameters: List<FirParameter>,
         isPrimary: Boolean,
         delegateToNoArgSuperConstructor: Boolean,
         visibility: FirVisibility
     ): FirConstructor =
-        extension.createConstructor(owner.requireClassSymbol(), key, isPrimary, delegateToNoArgSuperConstructor) {
+        extension.createConstructor(owner.asK2FirSymbol(), key, isPrimary, delegateToNoArgSuperConstructor) {
             this.visibility = visibility.asK2Visibility()
             addParameters(parameters)
         }.asKcmlFirElement() as FirConstructor
@@ -237,8 +234,6 @@ internal class K2FirFactory( // @formatter:off
         FirVisibility.PRIVATE -> Visibilities.Private
     }
 
-    private fun FirSymbol.requireClassSymbol(): KotlinFirClassSymbol<*> =
-        requireNotNull(asK2FirSymbol() as? KotlinFirClassSymbol<*>) { "Expected a K2 FIR class symbol" }
 
     private fun FirClassKind.asK2Kind(): ClassKind = when (this) {
         FirClassKind.CLASS -> ClassKind.CLASS

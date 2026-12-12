@@ -16,6 +16,7 @@
 
 package dev.karmakrafts.kcml.fir.k2
 
+import dev.karmakrafts.kcml.api.fir.FirApi
 import dev.karmakrafts.kcml.fir.k2.element.asK2FirElement
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.fir.declarations.FirNamedFunction
@@ -26,6 +27,7 @@ import org.jetbrains.kotlin.fir.types.constructClassLikeType
 import org.jetbrains.kotlin.name.StandardClassIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertSame
 
@@ -40,12 +42,25 @@ class K2FirApiTest {
         val first = K2FirApi(object : FirDeclarationGenerationExtension(firstSession) {}, FirstKey)
         val second = K2FirApi(object : FirDeclarationGenerationExtension(secondSession) {}, SecondKey)
 
-        val firstFunction = assertIs<FirNamedFunction>(
-            first.factory.createTopLevelFunction("sample", "first", first.builtinTypes.stringType).asK2FirElement()
-        )
-        val secondFunction = assertIs<FirNamedFunction>(
-            second.factory.createTopLevelFunction("sample", "second", second.builtinTypes.intType).asK2FirElement()
-        )
+        val (firstFunction, secondFunction) = first.withScope {
+            val secondFunction = second.withScope {
+                assertIs<FirNamedFunction>(
+                    FirApi.factory.createTopLevelFunction("sample", "second", FirApi.builtinTypes.intType)
+                        .asK2FirElement()
+                )
+            }
+            val failure = IllegalArgumentException("callback failed")
+            assertSame(failure, assertFailsWith<IllegalArgumentException> {
+                second.withScope {
+                    assertSame(second.factory, FirApi.factory)
+                    throw failure
+                }
+            })
+            assertSame(first.factory, FirApi.factory)
+            val firstFunction = FirApi.factory.createTopLevelFunction("sample", "first", FirApi.builtinTypes.stringType)
+            assertIs<FirNamedFunction>(firstFunction.asK2FirElement()) to secondFunction
+        }
+        assertFailsWith<IllegalStateException> { FirApi.factory }
         assertSame(firstSession, firstFunction.moduleData.session)
         assertEquals(FirstKey.origin, firstFunction.origin)
         assertEquals(StandardClassIds.String.constructClassLikeType(), firstFunction.returnTypeRef.coneType)

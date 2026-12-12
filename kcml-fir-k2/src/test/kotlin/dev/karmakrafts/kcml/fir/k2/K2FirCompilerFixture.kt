@@ -21,8 +21,9 @@ import dev.karmakrafts.kcml.api.fir.FirClassId
 import dev.karmakrafts.kcml.api.fir.FirParameter
 import dev.karmakrafts.kcml.api.fir.element.FirClass
 import dev.karmakrafts.kcml.api.fir.element.FirTypeProjection
-import dev.karmakrafts.kcml.fir.k2.element.asK2FirSymbol
+import dev.karmakrafts.kcml.api.fir.hasAnnotation
 import dev.karmakrafts.kcml.fir.k2.element.asKcmlFirElement
+import dev.karmakrafts.kcml.fir.k2.symbol.asK2FirSymbol
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
@@ -32,10 +33,12 @@ import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
+import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
+import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
@@ -104,12 +107,17 @@ private class CompilerTestFirExtension(session: FirSession) : FirDeclarationGene
     private object TestKey : GeneratedDeclarationKey()
 
     private val extensionId = FirCallableId("fixture.generated", "generatedExtension")
+    private val markerId = FirClassId("fixture.consumer", "GenerateMembers")
     private val hostId = FirClassId("fixture.consumer", "Host")
     private val propertyId = FirCallableId("fixture.consumer", "generatedValue", "Host")
     private val nestedName = "Nested"
     private val nestedId = FirClassId("fixture.consumer", "Host.Nested")
     private val factory = K2FirFactory(this, TestKey)
     private val builtinTypes = K2BuiltinFirTypes()
+
+    override fun FirDeclarationPredicateRegistrar.registerPredicates() {
+        register(LookupPredicate.create { annotated(markerId.asK2ClassId().asSingleFqName()) })
+    }
 
     override fun hasPackage(packageFqName: FqName): Boolean = packageFqName.asString() == extensionId.packageName
 
@@ -127,12 +135,17 @@ private class CompilerTestFirExtension(session: FirSession) : FirDeclarationGene
             extensionReceiverType = builtinTypes.stringType,
             generateBodyStub = true
         )
-        return listOf(function.symbol.asK2FirSymbol() as FirNamedFunctionSymbol)
+        return listOf(function.symbol.asK2FirSymbol())
     }
 
+    @OptIn(SymbolInternals::class)
     override fun getCallableNamesForClass(classSymbol: FirClassSymbol<*>, context: MemberGenerationContext): Set<Name> =
         when (context.asKcmlFirMemberGenerationContext().ownerId) {
-            hostId -> setOf(propertyId.callableName.asK2FirName())
+            hostId -> if (classSymbol.fir.asKcmlFirElement().hasAnnotation(markerId)) {
+                setOf(propertyId.callableName.asK2FirName())
+            }
+            else emptySet()
+
             nestedId -> setOf(FirCallableId.CONSTRUCTOR_NAME.asK2FirName())
             else -> emptySet()
         }
@@ -152,7 +165,7 @@ private class CompilerTestFirExtension(session: FirSession) : FirDeclarationGene
         val property = factory.createMemberProperty(
             input.owner, id.callableName, map, generateInitializerStub = true
         )
-        return listOf(property.symbol.asK2FirSymbol() as FirPropertySymbol)
+        return listOf(property.symbol.asK2FirSymbol())
     }
 
     override fun getNestedClassifiersNames(
@@ -169,7 +182,7 @@ private class CompilerTestFirExtension(session: FirSession) : FirDeclarationGene
         if (input.ownerId != hostId || name.asString() != nestedName) return null
         return factory.createNestedClass(
             input.owner, name.asString()
-        ).symbol.asK2FirSymbol() as FirClassLikeSymbol<*>
+        ).symbol.asK2FirSymbol()
     }
 
     override fun generateConstructors(context: MemberGenerationContext): List<FirConstructorSymbol> {
@@ -181,6 +194,6 @@ private class CompilerTestFirExtension(session: FirSession) : FirDeclarationGene
             isPrimary = true,
             delegateToNoArgSuperConstructor = true
         )
-        return listOf(constructor.symbol.asK2FirSymbol() as FirConstructorSymbol)
+        return listOf(constructor.symbol.asK2FirSymbol())
     }
 }

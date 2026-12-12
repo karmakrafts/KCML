@@ -18,7 +18,7 @@ package dev.karmakrafts.kcml.fir.k2
 
 import dev.karmakrafts.kcml.api.fir.FirCallableId
 import dev.karmakrafts.kcml.api.fir.FirClassId
-import dev.karmakrafts.kcml.fir.k2.element.asK2FirSymbol
+import dev.karmakrafts.kcml.fir.k2.symbol.asK2FirSymbol
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
@@ -75,6 +75,7 @@ class K2FirGenerationInputsTest {
         assertEquals(FirCallableId("some.pkg", "when", "Outer.Inner"), member.asKcmlFirCallableId())
         for (id in listOf(topLevel, member, CallableId(owner, SpecialNames.INIT))) {
             assertEquals(id, id.asKcmlFirCallableId().asK2CallableId())
+            assertEquals(id.asKcmlFirCallableId(), id.asKcmlFirCallableIdOrNull())
         }
         assertEquals(SpecialNames.INIT, FirCallableId.CONSTRUCTOR_NAME.asK2FirName())
     }
@@ -85,6 +86,8 @@ class K2FirGenerationInputsTest {
         val localOwner = ClassId(FqName("sample"), FqName("Local"), true)
         assertFailsWith<IllegalArgumentException> { CallableId(name).asKcmlFirCallableId() }
         assertFailsWith<IllegalArgumentException> { CallableId(localOwner, name).asKcmlFirCallableId() }
+        assertNull(CallableId(name).asKcmlFirCallableIdOrNull())
+        assertNull(CallableId(localOwner, name).asKcmlFirCallableIdOrNull())
         assertFailsWith<IllegalArgumentException> {
             FirCallableId(CallableId.PACKAGE_FQ_NAME_FOR_LOCAL.asString(), "local").asK2CallableId()
         }

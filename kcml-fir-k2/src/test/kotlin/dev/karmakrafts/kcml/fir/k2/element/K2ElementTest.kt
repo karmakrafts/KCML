@@ -36,7 +36,7 @@ class K2ElementTest {
 
         assertEquals(K2Element::class, wrapped::class)
         assertSame(arguments, wrapped.asK2FirElement())
-        assertSame(argument, assertIs<K2FirExpression>(wrapped.children.single()).asK2FirElement())
+        assertSame(argument, assertIs<K2FirExpression<*>>(wrapped.children.single()).asK2FirElement())
     }
 
     @Test
