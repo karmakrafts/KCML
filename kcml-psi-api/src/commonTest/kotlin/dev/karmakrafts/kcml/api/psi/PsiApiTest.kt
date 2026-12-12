@@ -50,6 +50,13 @@ class PsiApiTest {
             override fun createDeclaration(text: String): Nothing = error("Not needed in this test")
             override fun reparse(file: PsiFile, text: String): Nothing = error("Not needed in this test")
             override fun createLexer(): Nothing = error("Not needed in this test")
+            override fun createToken(debugName: String): Nothing = error("Not needed in this test")
+            override fun createSingleValueToken(debugName: String, spelling: String): Nothing =
+                error("Not needed in this test")
+
+            override fun createKeyword(debugName: String, spelling: String, isSoft: Boolean): Nothing =
+                error("Not needed in this test")
+
             override fun createElementType(debugName: String): Nothing = error("Not needed in this test")
         }
     }

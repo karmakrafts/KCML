@@ -16,10 +16,14 @@
 
 package dev.karmakrafts.kcml.api.psi.element
 
-/** A keyword token type with its Kotlin spelling and contextual status. */
-public interface PsiKeywordType : PsiElementType {
-    /** The exact source spelling of the keyword. */
+/** A token type with a single, fixed source spelling. */
+public interface PsiSingleValueTokenType : PsiElementType {
+    /** The exact source spelling of the token. */
     public val spelling: String
+}
+
+/** A keyword token type with its Kotlin spelling and contextual status. */
+public interface PsiKeywordType : PsiSingleValueTokenType {
 
     /** Whether the keyword can also be lexed as an identifier. */
     public val isSoft: Boolean

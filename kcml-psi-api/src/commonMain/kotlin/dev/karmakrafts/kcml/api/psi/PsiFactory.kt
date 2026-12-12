@@ -20,6 +20,8 @@ import dev.karmakrafts.kcml.api.psi.element.PsiDeclaration
 import dev.karmakrafts.kcml.api.psi.element.PsiElementType
 import dev.karmakrafts.kcml.api.psi.element.PsiExpression
 import dev.karmakrafts.kcml.api.psi.element.PsiFile
+import dev.karmakrafts.kcml.api.psi.element.PsiKeywordType
+import dev.karmakrafts.kcml.api.psi.element.PsiSingleValueTokenType
 
 /** Creates source PSI in the host's language and context, without writing files to disk. */
 public interface PsiFactory {
@@ -40,6 +42,15 @@ public interface PsiFactory {
 
     /** Creates a distinct token or node type labeled [debugName]. Reuse the type and compare it with `==`. */
     public fun createElementType(debugName: String): PsiElementType
+
+    /** Creates a distinct lexer token. Create it once and reuse it. */
+    public fun createToken(debugName: String): PsiElementType
+
+    /** Creates a distinct lexer token with a fixed [spelling]. */
+    public fun createSingleValueToken(debugName: String, spelling: String): PsiSingleValueTokenType
+
+    /** Creates a distinct keyword token with a fixed [spelling]. */
+    public fun createKeyword(debugName: String, spelling: String, isSoft: Boolean = false): PsiKeywordType
 }
 
 /**
