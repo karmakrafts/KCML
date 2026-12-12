@@ -20,7 +20,8 @@ import com.squareup.kotlinpoet.FileSpec
 import java.io.File
 
 // KotlinPoet also escapes soft keywords. Only unescape names in contexts where they are identifiers.
-private val quotedProperty = Regex("(?m)^([ \\t]*(?:(?:public|internal|protected|private|override) )*(?:val|var) )`(annotation|catch|delegate|file|finally|property|value)`(?=:)")
+private val quotedProperty =
+    Regex("(?m)^([ \\t]*(?:(?:public|internal|protected|private|override) )*(?:val|var) )`(annotation|catch|delegate|file|finally|property|value)`(?=:)")
 private val quotedDelegate = Regex("(?m)^([ \\t]+)`(delegate)`(?=:)")
 private val quotedSetterParameter = Regex("(?m)^([ \\t]+set\\()`(value)`(?=\\))")
 

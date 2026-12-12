@@ -30,6 +30,13 @@ import com.squareup.kotlinpoet.STAR
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.TypeVariableName
+import dev.karmakrafts.kcml.gradle.fir.FirFunction
+import dev.karmakrafts.kcml.gradle.fir.FirInterface
+import dev.karmakrafts.kcml.gradle.fir.FirNames
+import dev.karmakrafts.kcml.gradle.fir.FirNode
+import dev.karmakrafts.kcml.gradle.fir.FirProperty
+import dev.karmakrafts.kcml.gradle.fir.builtinFirTypes
+import dev.karmakrafts.kcml.gradle.fir.firWrappers
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
@@ -66,16 +73,24 @@ private fun firFile(type: ClassName, name: String = type.simpleName) = FileSpec.
 
 private fun FirFunction.spec() = FunSpec.builder(name).addParameters(parameters).returns(type)
 
+private val FirNode.compilerDelegate: TypeName
+    get() = if (compilerGeneric) compilerType.parameterizedBy(STAR) else compilerType
+
 @CacheableTask
 abstract class GenerateFirTreeInterfaces : GenerateFirSources() {
-    override fun generateFiles(): List<FileSpec> = ((firNodes + firTypes).map { it.api } + builtinFirTypes)
-        .map(::generateInterface)
+    override fun generateFiles(): List<FileSpec> = firWrappers.map { node ->
+        val inheritedProperties = generateSequence(node.parent) { it.parent }.flatMap { it.api.properties.asSequence() }
+            .map { it.name }
+            .toSet()
+        generateInterface(node.api, inheritedProperties)
+    } + generateInterface(builtinFirTypes)
 
-    private fun generateInterface(model: FirInterface): FileSpec {
+    private fun generateInterface(model: FirInterface, inheritedProperties: Set<String> = emptySet()): FileSpec {
         val type = TypeSpec.interfaceBuilder(model.type).addModifiers(KModifier.PUBLIC).addKdoc("%L", model.doc)
         model.parents.forEach { type.addSuperinterface(it) }
         model.properties.forEach { property ->
             val spec = PropertySpec.builder(property.name, property.type, KModifier.PUBLIC).addKdoc("%L", property.doc)
+            if (property.name in inheritedProperties) spec.addModifiers(KModifier.OVERRIDE)
             property.defaultGetter?.let { spec.getter(FunSpec.getterBuilder().addStatement("return %L", it).build()) }
             type.addProperty(spec.build())
         }
@@ -91,38 +106,52 @@ abstract class GenerateFirTreeInterfaces : GenerateFirSources() {
 
 @CacheableTask
 abstract class GenerateK2FirTree : GenerateFirSources() {
-    override fun generateFiles(): List<FileSpec> = (firNodes + firTypes).map(::generateWrapper) + generateBuiltinTypes()
+    override fun generateFiles(): List<FileSpec> = firWrappers.map(::generateWrapper) + generateBuiltinTypes()
 
     private fun generateBuiltinTypes(): FileSpec {
         val model = builtinFirTypes
-        val name = ClassName(k2FirPackage, "K2BuiltinFirTypes")
+        val name = FirNames.k2BuiltinFirTypes
         val type = TypeSpec.classBuilder(name).addModifiers(KModifier.INTERNAL).addSuperinterface(model.type)
         for (property in model.properties) {
-            type.addProperty(PropertySpec.builder(property.name, property.type, KModifier.OVERRIDE)
-                .delegate("lazy(%L)", checkNotNull(property.getter)).build())
+            type.addProperty(
+                PropertySpec.builder(property.name, property.type, KModifier.OVERRIDE)
+                    .delegate("lazy(%L)", checkNotNull(property.getter))
+                    .build()
+            )
         }
         return firFile(name).addType(type.build()).build()
     }
 
     private fun generateWrapper(node: FirNode): FileSpec {
-        val children = (firNodes + firTypes).filter { it.parent == node }
-        val delegateType: TypeName = if (children.isEmpty()) node.compilerType else TypeVariableName("T", node.compilerType)
-        val type = TypeSpec.classBuilder(node.wrapper).addModifiers(KModifier.INTERNAL)
+        val children = firWrappers.filter { it.parent == node }
+        val delegateType: TypeName =
+            if (children.isEmpty()) node.compilerDelegate else TypeVariableName("T", node.compilerDelegate)
+        val type = TypeSpec.classBuilder(node.wrapper)
+            .addModifiers(KModifier.INTERNAL)
             .primaryConstructor(FunSpec.constructorBuilder().addParameter(node.parameter, delegateType).build())
             .addSuperinterface(node.api.type)
         if (delegateType is TypeVariableName) type.addModifiers(KModifier.OPEN).addTypeVariable(delegateType)
         val parent = node.parent
         if (parent == null) {
-            type.addProperty(PropertySpec.builder("delegate", delegateType, KModifier.INTERNAL)
-                .initializer("%N", node.parameter).build())
+            type.addProperty(
+                PropertySpec.builder("delegate", delegateType, KModifier.INTERNAL)
+                    .initializer("%N", node.parameter)
+                    .build()
+            )
             type.addFunctions(equalityFunctions(node))
-        } else {
-            type.superclass(parent.wrapper.parameterizedBy(delegateType)).addSuperclassConstructorParameter("%N", node.parameter)
+        }
+        else {
+            type.superclass(parent.wrapper.parameterizedBy(delegateType))
+                .addSuperclassConstructorParameter("%N", node.parameter)
         }
         node.api.properties.forEach { type.addProperty(generateGetter(it)) }
         node.api.functions.filterNot { it.hasDefault }.forEach { function ->
-            type.addFunction(function.spec().addModifiers(KModifier.OVERRIDE)
-                .addStatement("return %L", function.implementation).build())
+            type.addFunction(
+                function.spec()
+                    .addModifiers(KModifier.OVERRIDE)
+                    .addStatement("return %L", function.implementation)
+                    .build()
+            )
         }
 
         val file = firFile(node.wrapper, node.fileName).addType(type.build())
@@ -132,38 +161,64 @@ abstract class GenerateK2FirTree : GenerateFirSources() {
                 file.addAliasedImport(it.compilerType, "Kotlin${it.compilerType.simpleName}")
             }
         }
-        if (children.isNotEmpty()) file.addFunction(generateDispatch(node, children))
+        if (children.isNotEmpty() || node.isSymbol) file.addFunction(generateDispatch(node, children))
+        if (node.isSymbol) file.addFunction(generateSymbolUnwrap(node, children.isNotEmpty()))
         return file.build()
     }
+
+    private fun generateSymbolUnwrap(node: FirNode, genericWrapper: Boolean): FunSpec = FunSpec.builder("asK2FirSymbol")
+        .addModifiers(KModifier.PUBLIC)
+        .addKdoc("Returns the compiler symbol, rejecting symbols from other providers.")
+        .receiver(node.api.type)
+        .returns(node.compilerDelegate)
+        .addStatement(
+            "require(this is %T) { %S }",
+            if (genericWrapper) node.wrapper.parameterizedBy(STAR) else node.wrapper,
+            "Expected a K2-backed ${node.api.type.simpleName}"
+        )
+        .addStatement("return delegate")
+        .build()
 
     private fun generateGetter(property: FirProperty): PropertySpec {
         val getter = FunSpec.getterBuilder().addStatement("return %L", checkNotNull(property.getter))
         property.getterOptIn?.let {
-            getter.addAnnotation(AnnotationSpec.builder(ClassName("kotlin", "OptIn")).addMember("%T::class", it).build())
+            getter.addAnnotation(
+                AnnotationSpec.builder(ClassName("kotlin", "OptIn")).addMember("%T::class", it).build()
+            )
         }
         return PropertySpec.builder(property.name, property.type, KModifier.OVERRIDE).getter(getter.build()).build()
     }
 
     private fun equalityFunctions(node: FirNode): List<FunSpec> = listOf(
-        FunSpec.builder("equals").addModifiers(KModifier.FINAL, KModifier.OVERRIDE)
-            .addParameter("other", ANY.copy(nullable = true)).returns(BOOLEAN)
-            .addStatement("return other is %T && delegate %L other.delegate",
-                node.wrapper.parameterizedBy(STAR), if (node.compareByIdentity) "===" else "==").build(),
-        FunSpec.builder("hashCode").addModifiers(KModifier.FINAL, KModifier.OVERRIDE).returns(INT)
-            .apply {
-                if (node.compareByIdentity) addStatement("return %T.identityHashCode(delegate)", ClassName("java.lang", "System"))
-                else addStatement("return delegate.hashCode()")
-            }.build()
+        FunSpec.builder("equals")
+            .addModifiers(KModifier.FINAL, KModifier.OVERRIDE)
+            .addParameter("other", ANY.copy(nullable = true))
+            .returns(BOOLEAN)
+            .addStatement(
+                "return other is %T && delegate %L other.delegate",
+                node.wrapper.parameterizedBy(STAR),
+                if (node.compareByIdentity) "===" else "=="
+            )
+            .build(), FunSpec.builder("hashCode").addModifiers(KModifier.FINAL, KModifier.OVERRIDE).returns(INT).apply {
+            if (node.compareByIdentity) addStatement(
+                "return %T.identityHashCode(delegate)", ClassName("java.lang", "System")
+            )
+            else addStatement("return delegate.hashCode()")
+        }.build()
     )
 
     private fun generateDispatch(node: FirNode, children: List<FirNode>): FunSpec {
-        val dispatch = FunSpec.builder(checkNotNull(node.dispatch).simpleName).addModifiers(KModifier.INTERNAL)
-            .receiver(node.compilerType).returns(node.api.type)
-            .beginControlFlow("return when (this)")
+        val dispatch = FunSpec.builder(checkNotNull(node.dispatch).simpleName)
+            .addModifiers(if (node.isSymbol) KModifier.PUBLIC else KModifier.INTERNAL)
+            .receiver(node.compilerDelegate)
+            .returns(node.api.type)
+        if (node.isSymbol) dispatch.addKdoc("Wraps the compiler symbol without accessing its declaration.")
+        if (children.isEmpty()) return dispatch.addStatement("return %T(this)", node.wrapper).build()
+        dispatch.beginControlFlow("return when (this)")
         children.forEach { child ->
             val childDispatch = child.dispatch
-            if (childDispatch == null) dispatch.addStatement("is %T -> %T(this)", child.compilerType, child.wrapper)
-            else dispatch.addStatement("is %T -> this.%M()", child.compilerType, childDispatch)
+            if (childDispatch == null) dispatch.addStatement("is %T -> %T(this)", child.compilerDelegate, child.wrapper)
+            else dispatch.addStatement("is %T -> this.%M()", child.compilerDelegate, childDispatch)
         }
         return dispatch.addStatement("else -> %T(this)", node.wrapper).endControlFlow().build()
     }

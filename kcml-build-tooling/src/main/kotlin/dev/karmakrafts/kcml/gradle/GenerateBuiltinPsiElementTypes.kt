@@ -45,8 +45,7 @@ import javax.inject.Inject
 @CacheableTask
 abstract class GenerateBuiltinElementTypes : DefaultTask() {
     enum class Kind {
-        API,
-        K2
+        API, K2
     }
 
     init {
@@ -115,14 +114,14 @@ abstract class GenerateBuiltinElementTypes : DefaultTask() {
         private val singleValueType = loader.loadClass("org.jetbrains.kotlin.lexer.KtSingleValueToken")
         private val getValue = singleValueType.getMethod("getValue")
 
-        fun fields(catalog: Catalog): List<Field> = loader.loadClass(catalog.owner.canonicalName).declaredFields
-            .filter {
-                Modifier.isPublic(it.modifiers) && Modifier.isStatic(it.modifiers) &&
-                    elementType.isAssignableFrom(it.type) &&
+        fun fields(catalog: Catalog): List<Field> =
+            loader.loadClass(catalog.owner.canonicalName).declaredFields.filter {
+                Modifier.isPublic(it.modifiers) && Modifier.isStatic(it.modifiers) && elementType.isAssignableFrom(
+                    it.type
+                ) &&
                     // KtTokens.WHITE_SPACE already exposes this shared token.
                     !(catalog.owner == tokenType && it.name == "WHITE_SPACE")
-            }
-            .sortedBy { it.name }
+            }.sortedBy { it.name }
 
         fun spelling(value: Any?): String? =
             if (singleValueType.isInstance(value)) getValue.invoke(value) as String else null
@@ -133,7 +132,11 @@ abstract class GenerateBuiltinElementTypes : DefaultTask() {
         val declaredKeyword = types.keywordType.isAssignableFrom(field.type)
         val isKeyword = declaredKeyword || types.keywordType.isInstance(value)
         return Element(
-            propertyName(catalog, field.name), catalog, field.name, isKeyword, isKeyword && !declaredKeyword,
+            propertyName(catalog, field.name),
+            catalog,
+            field.name,
+            isKeyword,
+            isKeyword && !declaredKeyword,
             if (outputKind == Kind.API) types.spelling(value) else null
         )
     }
@@ -149,14 +152,13 @@ abstract class GenerateBuiltinElementTypes : DefaultTask() {
     }
 
     private fun generateApi(elements: List<Element>): FileSpec {
-        val type = TypeSpec.interfaceBuilder(builtinElementTypes)
-            .addKdoc("Built-in Kotlin PSI node and token types, including KDoc and shared PSI types.\n" +
-                "Compare types with `==`, not by debug name.\n")
-            .addProperties(elements.map(::apiProperty))
-            .addProperty(PropertySpec.builder("modifierKeywords", modifierKeywordList)
+        val type = TypeSpec.interfaceBuilder(builtinElementTypes).addKdoc(
+            "Built-in Kotlin PSI node and token types, including KDoc and shared PSI types.\n" + "Compare types with `==`, not by debug name.\n"
+        ).addProperties(elements.map(::apiProperty)).addProperty(
+            PropertySpec.builder("modifierKeywords", modifierKeywordList)
                 .addKdoc("The keyword tokens recognized by Kotlin as declaration modifiers.\n")
-                .build())
-            .build()
+                .build()
+        ).build()
         return sourceFile(builtinElementTypes, type)
     }
 
@@ -180,9 +182,11 @@ abstract class GenerateBuiltinElementTypes : DefaultTask() {
             .addSuperinterface(builtinElementTypes)
             .addAnnotation(AnnotationSpec.builder(Suppress::class).addMember("%S", "DEPRECATION").build())
             .addProperties(elements.map(::k2Property))
-            .addProperty(PropertySpec.builder("modifierKeywords", modifierKeywordList, KModifier.OVERRIDE)
-                .delegate("%M(::%N)", lazy, "createModifierKeywords")
-                .build())
+            .addProperty(
+                PropertySpec.builder("modifierKeywords", modifierKeywordList, KModifier.OVERRIDE)
+                    .delegate("%M(::%N)", lazy, "createModifierKeywords")
+                    .build()
+            )
             .addFunction(createModifierKeywords())
             .build()
         return sourceFile(k2BuiltinElementTypes, type)
@@ -199,16 +203,22 @@ abstract class GenerateBuiltinElementTypes : DefaultTask() {
     private fun createModifierKeywords(): FunSpec = FunSpec.builder("createModifierKeywords")
         .addModifiers(KModifier.PRIVATE)
         .returns(modifierKeywordList)
-        .addStatement("return %T.unmodifiableList(%T.MODIFIER_KEYWORDS_ARRAY.map(%T::%M))",
-            ClassName("java.util", "Collections"), ktTokens, ktKeywordToken, asKcmlPsiElementType)
+        .addStatement(
+            "return %T.unmodifiableList(%T.MODIFIER_KEYWORDS_ARRAY.map(%T::%M))",
+            ClassName("java.util", "Collections"),
+            ktTokens,
+            ktKeywordToken,
+            asKcmlPsiElementType
+        )
         .build()
 
-    private fun sourceFile(name: ClassName, type: TypeSpec): FileSpec = FileSpec.builder(name.packageName, name.simpleName)
-        .indent("    ")
-        .addFileComment(licenseHeader)
-        .addFileComment("\nGenerated by %L.\n", path)
-        .addType(type)
-        .build()
+    private fun sourceFile(name: ClassName, type: TypeSpec): FileSpec =
+        FileSpec.builder(name.packageName, name.simpleName)
+            .indent("    ")
+            .addFileComment(licenseHeader)
+            .addFileComment("\nGenerated by %L.\n", path)
+            .addType(type)
+            .build()
 
     private companion object {
         private val licenseHeader = """
@@ -248,11 +258,22 @@ abstract class GenerateBuiltinElementTypes : DefaultTask() {
         )
         private val wordBoundary = Regex("([a-z])([A-Z])")
         private val nodeNames = mapOf(
-            "CLASS" to "classDeclaration", "FUN" to "function", "TYPEALIAS" to "typeAlias", "NULL" to "nullConstant",
-            "PARENTHESIZED" to "parenthesizedExpression", "RETURN" to "returnExpression", "THROW" to "throwExpression",
-            "CONTINUE" to "continueExpression", "BREAK" to "breakExpression", "IF" to "ifExpression",
-            "ELSE" to "elseBranch", "TRY" to "tryExpression", "FOR" to "forExpression", "WHILE" to "whileExpression",
-            "DO_WHILE" to "doWhileExpression", "WHEN" to "whenExpression"
+            "CLASS" to "classDeclaration",
+            "FUN" to "function",
+            "TYPEALIAS" to "typeAlias",
+            "NULL" to "nullConstant",
+            "PARENTHESIZED" to "parenthesizedExpression",
+            "RETURN" to "returnExpression",
+            "THROW" to "throwExpression",
+            "CONTINUE" to "continueExpression",
+            "BREAK" to "breakExpression",
+            "IF" to "ifExpression",
+            "ELSE" to "elseBranch",
+            "TRY" to "tryExpression",
+            "FOR" to "forExpression",
+            "WHILE" to "whileExpression",
+            "DO_WHILE" to "doWhileExpression",
+            "WHEN" to "whenExpression"
         )
         private val docs = mapOf(
             "file" to "The root node of a Kotlin source file.",
