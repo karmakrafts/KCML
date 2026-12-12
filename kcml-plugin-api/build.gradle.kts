@@ -19,10 +19,24 @@ import dev.karmakrafts.conventions.dokka.configureDokka
 import dev.karmakrafts.conventions.dokka.withJava
 import dev.karmakrafts.conventions.dokka.withKotlin
 import dev.karmakrafts.conventions.kotlin.defaultCompilerOptions
+import dev.karmakrafts.conventions.kotlin.withAndroidLibrary
+import dev.karmakrafts.conventions.kotlin.withBrowser
+import dev.karmakrafts.conventions.kotlin.withDefaultDeviceTests
+import dev.karmakrafts.conventions.kotlin.withDefaultHostTests
+import dev.karmakrafts.conventions.kotlin.withJvm
+import dev.karmakrafts.conventions.kotlin.withLinuxArm64StandaloneTests
+import dev.karmakrafts.conventions.kotlin.withNative
+import dev.karmakrafts.conventions.kotlin.withNodeJs
+import dev.karmakrafts.conventions.kotlin.withWasmWasi
+import dev.karmakrafts.conventions.kotlin.withWasmtime
+import dev.karmakrafts.conventions.kotlin.withWeb
 import dev.karmakrafts.conventions.setProjectInfo
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.jetbrains.kotlin.gradle.targets.jvm.tasks.KotlinJvmTest
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.library)
     alias(libs.plugins.dokka)
     signing
     `maven-publish`
@@ -34,28 +48,64 @@ configureDokka {
     withJava()
     withKotlin()
     dependsOn(projects.kcmlMixinBridge)
-}
-
-java {
-    withSourcesJar()
+    dependsOn(projects.kcmlPsiApi)
+    dependsOn(projects.kcmlFirApi)
+    dependsOn(projects.kcmlIrApi)
 }
 
 kotlin {
-    defaultCompilerOptions()
     explicitApi()
+    defaultCompilerOptions()
+    withSourcesJar()
+    withAndroidLibrary("$group.api") {
+        withDefaultHostTests()
+        withDefaultDeviceTests()
+    }
+    withNative()
+    withLinuxArm64StandaloneTests()
+    withJvm()
+    withWeb {
+        compilerOptions {
+            target = "es2020"
+        }
+        useEsModules()
+        withBrowser()
+        withNodeJs()
+    }
+    withWasmWasi {
+        @OptIn(ExperimentalWasmDsl::class) //
+        withWasmtime()
+    }
+    applyDefaultHierarchyTemplate()
+    sourceSets {
+        commonMain {
+            dependencies {
+                api(projects.kcmlPsiApi)
+                api(projects.kcmlFirApi)
+                api(projects.kcmlIrApi)
+                api(libs.semver)
+            }
+        }
+        jvmMain {
+            dependencies {
+                api(projects.kcmlMixinBridge)
+                api(projects.kcmlMixinApi)
+                api(libs.kotlin.compiler.embeddable)
+                api(libs.kotlin.native.compiler.embeddable)
+            }
+        }
+        commonTest {
+            dependencies {
+                implementation(libs.kotlin.test)
+            }
+        }
+    }
 }
 
-dependencies {
-    api(libs.kotlin.compiler.embeddable)
-    api(libs.kotlin.native.compiler.embeddable)
-    api(libs.semver)
-    api(projects.kcmlMixinBridge)
-
-    testImplementation(libs.kotlin.test)
-}
-
-tasks.test {
-    useJUnitPlatform()
+tasks {
+    withType<KotlinJvmTest>().configureEach {
+        jvmArgs("-Xms2G", "-Xmx2G")
+    }
 }
 
 publishing {
@@ -64,9 +114,4 @@ publishing {
         description = "Plugin API for the Kotlin Compiler Meta Loader",
         url = "https://git.karmakrafts.dev/kk/kcml"
     )
-    publications {
-        create<MavenPublication>("pluginApi") {
-            from(components["kotlin"])
-        }
-    }
 }
