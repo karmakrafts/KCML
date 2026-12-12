@@ -26,10 +26,11 @@ every available Kotlin Multiplatform target to allow customization beyond IR.
 > issue tracker!**  
 > Report the issue to the KCML repository and we will delegate the issue if needed.
 
-This project is in no way associated with Kotlin or JetBrains. Use at your own risk!
+**This project is in no way associated with Kotlin or JetBrains. Use at your own risk!**
 
 ### Features
 
+- Compile APIs and plugins to **any** KMP target
 - Stable APIs for defining compiler plugins
 - Stable APIs for defining IR and FIR extensions
 - Stable API for creating Gradle support plugins
@@ -39,7 +40,7 @@ This project is in no way associated with Kotlin or JetBrains. Use at your own r
   - Using Inter-Plugin Messaging (IPMs)
 - Custom compile targets for any backend
   - Including custom LLVM target configurations
-- Mixins for creating your own compiler hooks
+- Mixins for creating your own compiler hooks for K2
 - Gradle DSL
 - Gradle integration for the compiler agent to obtain debugging information
 - Custom syntax extensions for Kotlin based on PSI desugaring
@@ -53,18 +54,3 @@ This project is in no way associated with Kotlin or JetBrains. Use at your own r
 - Integration with the [Iridium](https://github.com/karmakrafts/Iridium) test framework
 
 Any many, many more.
-
-### How it works
-
-![KCML Architecture Diagram](docs/architecture.svg)
-
-### Troubleshooting
-
-#### Mixin Bridge ABI
-
-After changing or upgrading the mixin bridge, stop existing Gradle daemons with
-`./gradlew --stop` before running `./gradlew check` again. With in-process compilation,
-the bridge is loaded into the Gradle JVM's bootstrap class loader and remains there
-for the lifetime of that JVM. Replacing the bridge JAR or reattaching the agent cannot
-replace already loaded bridge classes, and the JVM may retain the old JAR's class index.
-This can cause missing-class errors such as `NoClassDefFoundError` for `MixinSource`.
