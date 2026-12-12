@@ -16,10 +16,6 @@
 
 package dev.karmakrafts.kcml.ir.k2
 
-import dev.karmakrafts.kcml.api.ir.InternalIrApi
-import dev.karmakrafts.kcml.api.ir.IrApi
-import dev.karmakrafts.kcml.api.ir.IrFactory
-import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
@@ -33,35 +29,10 @@ import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
 import kotlin.test.assertEquals
 
-@OptIn(InternalIrApi::class)
-private object FixtureIrApi : IrApi {
-    val activeApi = ThreadLocal<IrApi>()
-
-    override val factory: IrFactory
-        get() = checkNotNull(activeApi.get()) { "No active IR fixture callback" }.factory
-
-    init {
-        IrApi.init(this)
-    }
-}
-
-internal fun withFixtureIrApi(context: IrPluginContext, action: () -> Unit) {
-    val activeApi = FixtureIrApi.activeApi
-    check(activeApi.get() == null) { "Nested IR fixture callbacks are not supported" }
-    activeApi.set(context.asKcmlIrApi())
-    try {
-        action()
-    }
-    finally {
-        activeApi.remove()
-    }
-}
 
 @OptIn(ExperimentalCompilerApi::class)
 internal fun compileIrFixture(
-    source: String,
-    registrar: Class<out CompilerPluginRegistrar>,
-    check: (ClassLoader) -> Unit = {}
+    source: String, registrar: Class<out CompilerPluginRegistrar>, check: (ClassLoader) -> Unit = {}
 ) {
     val directory = Files.createTempDirectory("kcml-ir-compiler-")
     try {

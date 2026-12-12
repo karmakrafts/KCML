@@ -17,7 +17,6 @@
 package dev.karmakrafts.kcml.ir.k2
 
 import dev.karmakrafts.kcml.api.ir.IrApi
-import dev.karmakrafts.kcml.api.ir.IrBuiltinType
 import dev.karmakrafts.kcml.api.ir.IrFactory
 import dev.karmakrafts.kcml.api.ir.IrParameter
 import dev.karmakrafts.kcml.api.ir.IrParameterKind
@@ -26,6 +25,7 @@ import dev.karmakrafts.kcml.api.ir.element.IrBlockBody
 import dev.karmakrafts.kcml.api.ir.element.IrCall
 import dev.karmakrafts.kcml.api.ir.element.IrClass
 import dev.karmakrafts.kcml.api.ir.element.IrConstant
+import dev.karmakrafts.kcml.api.ir.element.IrConstructor
 import dev.karmakrafts.kcml.api.ir.element.IrExpression
 import dev.karmakrafts.kcml.api.ir.element.IrExpressionBody
 import dev.karmakrafts.kcml.api.ir.element.IrFile
@@ -60,7 +60,7 @@ class K2IrTestRegistrar : CompilerPluginRegistrar() {
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
         IrGenerationExtension.registerExtension(object : IrGenerationExtension {
             override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-                withFixtureIrApi(pluginContext) { rewrite(moduleFragment, pluginContext) }
+                pluginContext.withKcmlIrApi { rewrite(moduleFragment, pluginContext) }
             }
         })
     }
@@ -71,14 +71,20 @@ class K2IrTestRegistrar : CompilerPluginRegistrar() {
         assertSame(module, wrapped.asK2IrElement())
         val file = wrapped.files.single()
         val box = file.declarations.filterIsInstance<IrClass>().single { it.name == "Box" }
-        assertEquals(box.symbol, factory.findClass(file, "fixture", "Box"))
+        assertEquals(box, factory.findClass(file, "fixture", "Box")?.owner)
+        val sourceFinder = factory.getFinderForSource(file)
+        assertEquals(box.symbol, sourceFinder.findClassifier("fixture", "Box"))
+        assertEquals(
+            IrApi.builtinTypes.intType.classifier, factory.builtInsFinder.findClass("kotlin", "Int")
+        )
         val generated = file.declarations.filterIsInstance<IrFunction>().single { it.name == "generated" }
         assertEquals(generated.symbol, factory.findTopLevelFunctions(file, "fixture", "generated").single())
         val result = box.declarations.filterIsInstance<IrFunction>().single { it.name == "result" }
-        val constructor = box.declarations.filterIsInstance<IrFunction>().single { it.name == "<init>" }
+        val constructor = box.declarations.filterIsInstance<IrConstructor>().single()
+        assertEquals(constructor, sourceFinder.findConstructors("fixture", "Box").single().owner)
         val seed =
             assertNotNull(box.declarations.filterIsInstance<IrProperty>().single { it.name == "seed" }.backingField)
-        val int = factory.builtinType(IrBuiltinType.INT)
+        val int = IrApi.builtinTypes.intType
         val read = factory.createFunction(box, "readSeed", int, listOf(IrParameter("ignored", int)))
         assertEquals(box, read.parent)
         assertEquals(read, read.symbol.owner)
@@ -144,7 +150,7 @@ class K2IrTestRegistrar : CompilerPluginRegistrar() {
             assertIs<IrTypeArgument.Projection>(holder.defaultType.typeArguments.single()).type.typeParameter
         )
 
-        val string = factory.builtinType(IrBuiltinType.STRING)
+        val string = IrApi.builtinTypes.stringType
         val concrete = holder.defaultType.nullable().withTypeArguments(listOf(IrTypeArgument.Projection(string)))
         assertTrue(concrete.isNullable)
         assertEquals(holder.symbol, concrete.classifier)
@@ -156,7 +162,7 @@ class K2IrTestRegistrar : CompilerPluginRegistrar() {
         val inner = functions.single { it.name == "innerType" }.parameters.single().type
         assertEquals(listOf("U", "T"), inner.typeParameters.map { it.name })
         assertEquals(1, assertIs<IrClass>(inner.classifier?.owner).typeParameters.size)
-        assertEquals(listOf(factory.builtinType(IrBuiltinType.INT), string), inner.typeArguments.map {
+        assertEquals(listOf(IrApi.builtinTypes.intType, string), inner.typeArguments.map {
             assertIs<IrTypeArgument.Projection>(it).type
         })
 

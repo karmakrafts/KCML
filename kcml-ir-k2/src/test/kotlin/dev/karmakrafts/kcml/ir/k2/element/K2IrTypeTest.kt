@@ -16,7 +16,7 @@
 
 package dev.karmakrafts.kcml.ir.k2.element
 
-import dev.karmakrafts.kcml.api.ir.IrBuiltinType
+import dev.karmakrafts.kcml.api.ir.IrApi
 import dev.karmakrafts.kcml.api.ir.element.IrType
 import dev.karmakrafts.kcml.api.ir.element.IrTypeArgument
 import dev.karmakrafts.kcml.api.ir.element.IrVariance
@@ -37,12 +37,12 @@ import kotlin.test.assertTrue
 class K2IrTypeTest {
     @Test
     fun preservesArrayAndNullabilitySemanticsAcrossTypeSources() = withIr("fun sample(): Int = 0") {
-        val returnType = function("sample").wrap<K2IrFunction>().returnType
+        val returnType = function("sample").wrap<K2IrFunction<*>>().returnType
         val constantType = factory.createConstant(0).type
         with(builtIns) {
-            assertEquals(anyNType, factory.builtinType(IrBuiltinType.ANY).nullable().asK2IrType())
-            assertEquals(nothingNType, factory.builtinType(IrBuiltinType.NOTHING).nullable().asK2IrType())
-            for (type in listOf(factory.builtinType(IrBuiltinType.INT), returnType, constantType)) {
+            assertEquals(anyNType, IrApi.builtinTypes.anyType.nullable().asK2IrType())
+            assertEquals(nothingNType, IrApi.builtinTypes.nothingType.nullable().asK2IrType())
+            for (type in listOf(IrApi.builtinTypes.intType, returnType, constantType)) {
                 val nullable = type.nullable()
                 assertFalse(type.isNullable)
                 assertFalse(type.isArray)
@@ -83,7 +83,7 @@ class K2IrTypeTest {
             assertTrue(starArray.isStarProjected)
             assertSame(starArray, starArray.starProjected())
             assertEquals(anyNType, starArray.elementType()?.asK2IrType())
-            val typedArray = factory.builtinType(IrBuiltinType.INT).array()
+            val typedArray = IrApi.builtinTypes.intType.array()
             assertFalse(typedArray.isStarProjected)
             assertEquals(starArray, typedArray.starProjected())
             assertFalse(starArray.array().isStarProjected)
@@ -109,7 +109,7 @@ class K2IrTypeTest {
     @Test
     fun substitutesNestedNullableProjectionsWithoutChangingOriginal() =
         withIr("fun <T> sample(input: Array<out T?>) = input") {
-            val function = function("sample").wrap<K2IrFunction>()
+            val function = function("sample").wrap<K2IrFunction<*>>()
             val parameter = function.typeParameters.single()
             val original = function.parameters.single().type
             val string = builtIns.stringType.asKcmlIrType(builtIns)
@@ -119,8 +119,7 @@ class K2IrTypeTest {
             assertTrue(substituted.isArray)
             assertFalse(substituted.isNullable)
             assertEquals(
-                listOf(IrTypeArgument.Projection(string.nullable(), IrVariance.OUT)),
-                substituted.typeArguments
+                listOf(IrTypeArgument.Projection(string.nullable(), IrVariance.OUT)), substituted.typeArguments
             )
             assertEquals(
                 listOf(IrTypeArgument.Projection(parameter.defaultType.nullable(), IrVariance.OUT)),

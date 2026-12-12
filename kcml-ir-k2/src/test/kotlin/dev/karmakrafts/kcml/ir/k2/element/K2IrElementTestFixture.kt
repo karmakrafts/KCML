@@ -18,7 +18,7 @@ package dev.karmakrafts.kcml.ir.k2.element
 
 import dev.karmakrafts.kcml.api.ir.IrApi
 import dev.karmakrafts.kcml.ir.k2.compileIrFixture
-import dev.karmakrafts.kcml.ir.k2.withFixtureIrApi
+import dev.karmakrafts.kcml.ir.k2.withKcmlIrApi
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
@@ -84,7 +84,7 @@ class K2IrElementTestRegistrar : CompilerPluginRegistrar() {
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
         IrGenerationExtension.registerExtension(object : IrGenerationExtension {
             override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-                withFixtureIrApi(pluginContext) {
+                pluginContext.withKcmlIrApi {
                     checkNotNull(fixtureCheck.get()).invoke(K2IrElementTestFixture(moduleFragment, pluginContext))
                 }
             }

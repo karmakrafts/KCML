@@ -16,6 +16,8 @@
 
 package dev.karmakrafts.kcml.ir.k2.element
 
+import dev.karmakrafts.kcml.ir.k2.symbol.asK2IrSymbol
+
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import kotlin.test.Test
@@ -28,7 +30,7 @@ class K2IrDeclarationTest {
     fun exposesEnumEntryNameOriginParentAndSymbolOwner() = withIr("enum class State { READY }") {
         val owner = klass("State")
         val entry = owner.declarations.filterIsInstance<IrEnumEntry>().single()
-        val wrapped = entry.wrap<K2IrDeclaration<*>>()
+        val wrapped = entry.wrap<K2IrEnumEntry>()
 
         assertEquals("READY", wrapped.name)
         assertEquals(entry.origin.toString(), wrapped.origin)

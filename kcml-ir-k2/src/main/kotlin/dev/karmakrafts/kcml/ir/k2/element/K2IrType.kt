@@ -16,8 +16,10 @@
 
 package dev.karmakrafts.kcml.ir.k2.element
 
-import dev.karmakrafts.kcml.api.ir.element.IrSymbol
 import dev.karmakrafts.kcml.api.ir.element.IrVariance
+import dev.karmakrafts.kcml.api.ir.symbol.IrClassifierSymbol
+import dev.karmakrafts.kcml.ir.k2.symbol.asK2IrSymbol
+import dev.karmakrafts.kcml.ir.k2.symbol.asKcmlIrSymbol
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
@@ -79,8 +81,9 @@ private class K2IrType(val delegate: IrType, private val builtIns: IrBuiltIns) :
     override val isNullable: Boolean get() = delegate.isNullable()
     override val isArray: Boolean get() = delegate.classOrNull?.let { it in builtIns.arrays } == true
     override val isStarProjected: Boolean get() = simpleArguments.any { it is IrStarProjection }
-    override val classifier: IrSymbol? get() = delegate.classifierOrNull?.asKcmlIrSymbol(builtIns)
-    override val typeParameter: KcmlIrTypeParameter? get() = classifier?.owner as? KcmlIrTypeParameter
+    override val classifier: IrClassifierSymbol? get() = delegate.classifierOrNull?.asKcmlIrSymbol(builtIns)
+    override val typeParameter: KcmlIrTypeParameter?
+        get() = (delegate.classifierOrNull as? IrTypeParameterSymbol)?.asKcmlIrSymbol(builtIns)?.owner
     override val typeArguments: List<KcmlIrTypeArgument> get() = simpleArguments.map { it.asKcmlIrTypeArgument(builtIns) }
 
     @OptIn(UnsafeDuringIrConstructionAPI::class)

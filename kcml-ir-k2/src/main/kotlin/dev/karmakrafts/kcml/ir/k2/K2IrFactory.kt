@@ -16,23 +16,21 @@
 
 package dev.karmakrafts.kcml.ir.k2
 
-import dev.karmakrafts.kcml.api.ir.IrBuiltinType
+import dev.karmakrafts.kcml.api.ir.IrDeclarationFinder
 import dev.karmakrafts.kcml.api.ir.IrFactory
 import dev.karmakrafts.kcml.api.ir.IrParameter
 import dev.karmakrafts.kcml.api.ir.element.IrBody
 import dev.karmakrafts.kcml.api.ir.element.IrCall
 import dev.karmakrafts.kcml.api.ir.element.IrConstant
 import dev.karmakrafts.kcml.api.ir.element.IrElement
-import dev.karmakrafts.kcml.api.ir.element.IrSymbol
 import dev.karmakrafts.kcml.api.ir.element.IrType
 import dev.karmakrafts.kcml.ir.k2.element.asK2IrElement
-import dev.karmakrafts.kcml.ir.k2.element.asK2IrSymbol
 import dev.karmakrafts.kcml.ir.k2.element.asK2IrType
 import dev.karmakrafts.kcml.ir.k2.element.asKcmlIrElement
-import dev.karmakrafts.kcml.ir.k2.element.asKcmlIrSymbol
-import dev.karmakrafts.kcml.ir.k2.element.asKcmlIrType
+import dev.karmakrafts.kcml.ir.k2.symbol.asK2IrSymbol
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
+import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.UNDEFINED_OFFSET
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
@@ -43,6 +41,7 @@ import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.impl.IrCallImpl
@@ -58,11 +57,9 @@ import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.util.copyTo
 import org.jetbrains.kotlin.ir.util.hasDefaultValue
+import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.ir.util.parentAsClass
-import org.jetbrains.kotlin.name.CallableId
-import org.jetbrains.kotlin.name.ClassId
-import org.jetbrains.kotlin.name.FqName
-import org.jetbrains.kotlin.name.Name
+import dev.karmakrafts.kcml.api.ir.element.IrClass as KcmlIrClass
 import dev.karmakrafts.kcml.api.ir.element.IrDeclarationContainer as KcmlIrDeclarationContainer
 import dev.karmakrafts.kcml.api.ir.element.IrExpression as KcmlIrExpression
 import dev.karmakrafts.kcml.api.ir.element.IrField as KcmlIrField
@@ -70,37 +67,21 @@ import dev.karmakrafts.kcml.api.ir.element.IrFile as KcmlIrFile
 import dev.karmakrafts.kcml.api.ir.element.IrFunction as KcmlIrFunction
 import dev.karmakrafts.kcml.api.ir.element.IrStatement as KcmlIrStatement
 import dev.karmakrafts.kcml.api.ir.element.IrValueDeclaration as KcmlIrValueDeclaration
+import dev.karmakrafts.kcml.api.ir.symbol.IrFunctionSymbol as KcmlIrFunctionSymbol
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal class K2IrFactory(private val context: IrPluginContext) : IrFactory {
-    private val builtIns get() = context.irBuiltIns
+internal class K2IrFactory(private val builtIns: IrBuiltIns, private val context: IrPluginContext?) : IrFactory {
+    private val irFactory get() = context?.irFactory ?: builtIns.irFactory
 
-    override fun builtinType(type: IrBuiltinType): IrType = with(builtIns) {
-        when (type) {
-            IrBuiltinType.ANY -> anyType
-            IrBuiltinType.NOTHING -> nothingType
-            IrBuiltinType.UNIT -> unitType
-            IrBuiltinType.BOOLEAN -> booleanType
-            IrBuiltinType.CHAR -> charType
-            IrBuiltinType.BYTE -> byteType
-            IrBuiltinType.SHORT -> shortType
-            IrBuiltinType.INT -> intType
-            IrBuiltinType.LONG -> longType
-            IrBuiltinType.FLOAT -> floatType
-            IrBuiltinType.DOUBLE -> doubleType
-            IrBuiltinType.STRING -> stringType
-        }.asKcmlIrType(builtIns)
+    private fun requireContext(): IrPluginContext = checkNotNull(context) {
+        "Scoped declaration lookup requires a K2 IR plugin context"
     }
 
-    override fun findClass(fromFile: KcmlIrFile, packageName: String, relativeName: String): IrSymbol? =
-        context.finderForSource(fromFile.requireElement<IrFile>())
-            .findClass(ClassId(qualifiedName(packageName, allowRoot = true), qualifiedName(relativeName), false))
-            ?.asKcmlIrSymbol(builtIns)
+    override val builtInsFinder: IrDeclarationFinder
+        get() = requireContext().finderForBuiltins().asKcmlIrDeclarationFinder(builtIns)
 
-    override fun findTopLevelFunctions(fromFile: KcmlIrFile, packageName: String, name: String): List<IrSymbol> =
-        context.finderForSource(fromFile.requireElement<IrFile>())
-            .findFunctions(CallableId(qualifiedName(packageName, allowRoot = true), identifier(name)))
-            .map { it.asKcmlIrSymbol(builtIns) }
+    override fun getFinderForSource(source: KcmlIrFile): IrDeclarationFinder =
+        requireContext().finderForSource(source.requireElement<IrFile>()).asKcmlIrDeclarationFinder(builtIns)
 
     override fun createFunction(
         owner: KcmlIrDeclarationContainer, name: String, returnType: IrType, parameters: List<IrParameter>
@@ -112,8 +93,8 @@ internal class K2IrFactory(private val context: IrPluginContext) : IrFactory {
         }
         else null
         require(parameters.map { it.name }.toSet().size == parameters.size) { "Duplicate parameter name" }
-        val function = context.irFactory.buildFun {
-            this.name = identifier(name)
+        val function = irFactory.buildFun {
+            this.name = requireIdentifier(name)
             this.returnType = returnType.asK2IrType()
             visibility = DescriptorVisibilities.PRIVATE
         }
@@ -123,24 +104,43 @@ internal class K2IrFactory(private val context: IrPluginContext) : IrFactory {
                 listOf(receiver.copyTo(function, type = receiver.type, kind = IrParameterKind.DispatchReceiver))
         }
         for ((val paramName = name, val paramType = type) in parameters) {
-            function.addValueParameter(identifier(paramName), paramType.asK2IrType())
+            function.addValueParameter(requireIdentifier(paramName), paramType.asK2IrType())
         }
         parent.declarations.add(function)
         return function.asKcmlIrElement(builtIns) as KcmlIrFunction
     }
 
+    override fun createDefaultObjectConstructor(owner: KcmlIrClass): KcmlIrFunction = owner.requireElement<IrClass>()
+        .addDefaultObjectConstructor(builtIns, irFactory)
+        .asKcmlIrElement(builtIns) as KcmlIrFunction
+
+    override fun createGetObject(owner: KcmlIrClass): KcmlIrExpression {
+        val klass = owner.requireElement<IrClass>()
+        require(klass.isObject) { "Expected an IR object declaration" }
+        return klass.symbol.getObjectInstance().asKcmlIrElement(builtIns) as KcmlIrExpression
+    }
+
+    override fun createFunctionExpression(function: KcmlIrFunction): KcmlIrExpression {
+        val declaration = function.requireElement<IrSimpleFunction>()
+        require(
+            declaration.visibility == DescriptorVisibilities.LOCAL && !declaration.isSuspend && declaration.typeParameters.isEmpty() && declaration.parameters.all { it.kind == IrParameterKind.Regular }) {
+            "Expected a local non-suspend IR function with only regular parameters and no type parameters"
+        }
+        return declaration.createExpression(builtIns).asKcmlIrElement(builtIns) as KcmlIrExpression
+    }
+
     override fun createBlockBody(statements: List<KcmlIrStatement>): IrBody =
-        context.irFactory.createBlockBody(UNDEFINED_OFFSET, UNDEFINED_OFFSET).apply {
+        irFactory.createBlockBody(UNDEFINED_OFFSET, UNDEFINED_OFFSET).apply {
             this.statements.addAll(statements.map { it.requireElement<IrStatement>() })
         }.asKcmlIrElement(builtIns) as IrBody
 
     override fun createExpressionBody(expression: KcmlIrExpression): IrBody {
         val node = expression.requireElement<IrExpression>()
-        return context.irFactory.createExpressionBody(node.startOffset, node.endOffset, node)
+        return irFactory.createExpressionBody(node.startOffset, node.endOffset, node)
             .asKcmlIrElement(builtIns) as IrBody
     }
 
-    override fun createConstant(value: Any?): IrConstant = with(context.irBuiltIns) {
+    override fun createConstant(value: Any?): IrConstant = with(builtIns) {
         val offset = UNDEFINED_OFFSET
         when (value) {
             null -> IrConstImpl.constNull(offset, offset, nothingNType)
@@ -187,7 +187,7 @@ internal class K2IrFactory(private val context: IrPluginContext) : IrFactory {
             declaration.symbol,
             receiver?.requireElement<IrExpression>(),
             value.requireElement<IrExpression>(),
-            context.irBuiltIns.unitType
+            builtIns.unitType
         ).asKcmlIrElement(builtIns) as KcmlIrExpression
     }
 
@@ -195,12 +195,15 @@ internal class K2IrFactory(private val context: IrPluginContext) : IrFactory {
         val function = target.requireElement<IrFunction>()
         val expression = value.requireElement<IrExpression>()
         return IrReturnImpl(
-            expression.startOffset, expression.endOffset, context.irBuiltIns.nothingType, function.symbol, expression
+            expression.startOffset, expression.endOffset, builtIns.nothingType, function.symbol, expression
         ).asKcmlIrElement(builtIns) as KcmlIrExpression
     }
 
     override fun createCall(
-        target: IrSymbol, arguments: List<KcmlIrExpression?>, typeArguments: List<IrType>, resultType: IrType?
+        target: KcmlIrFunctionSymbol,
+        arguments: List<KcmlIrExpression?>,
+        typeArguments: List<IrType>,
+        resultType: IrType?
     ): IrCall {
         val symbol = target.asK2IrSymbol()
         require(symbol is IrFunctionSymbol && symbol.isBound) { "Expected a bound K2 IR function symbol" }
@@ -237,14 +240,4 @@ internal class K2IrFactory(private val context: IrPluginContext) : IrFactory {
     private inline fun <reified T> IrElement.requireElement(): T =
         requireNotNull(asK2IrElement() as? T) { "Expected K2 IR ${T::class.simpleName}" }
 
-    private fun identifier(value: String): Name {
-        require(Name.isValidIdentifier(value)) { "Invalid IR identifier: $value" }
-        return Name.identifier(value)
-    }
-
-    private fun qualifiedName(value: String, allowRoot: Boolean = false): FqName {
-        if (allowRoot && value.isEmpty()) return FqName.ROOT
-        value.split('.').forEach(::identifier)
-        return FqName(value)
-    }
 }

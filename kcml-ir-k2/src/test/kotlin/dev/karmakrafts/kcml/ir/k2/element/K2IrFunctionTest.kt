@@ -30,12 +30,11 @@ class K2IrFunctionTest {
         "fun String.shift(amount: Int): Int = length + amount"
     ) {
         val native = function("shift")
-        val wrapped = native.wrap<K2IrFunction>()
+        val wrapped = native.wrap<K2IrFunction<*>>()
         assertEquals("shift", wrapped.name)
         assertEquals(native.parameters, wrapped.parameters.map { it.asK2IrElement() })
         assertEquals(
-            listOf(IrParameterKind.EXTENSION_RECEIVER, IrParameterKind.REGULAR),
-            wrapped.parameters.map { it.kind })
+            listOf(IrParameterKind.EXTENSION_RECEIVER, IrParameterKind.REGULAR), wrapped.parameters.map { it.kind })
         assertEquals("amount", wrapped.parameters.last().name)
 
         val originalBody = assertNotNull(native.body)

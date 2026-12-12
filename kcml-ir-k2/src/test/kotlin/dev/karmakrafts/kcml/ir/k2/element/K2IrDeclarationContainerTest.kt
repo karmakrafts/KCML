@@ -47,6 +47,6 @@ class K2IrDeclarationContainerTest {
         val declarations = wrapped.declarations
         assertEquals(listOf("second", "first"), declarations.map { it.name })
         assertEquals(members, declarations.map { it.asK2IrElement() })
-        assertEquals(members.map { it.wrap<K2IrFunction>() }, declarations)
+        assertEquals(members.map { it.wrap<K2IrFunction<*>>() }, declarations)
     }
 }

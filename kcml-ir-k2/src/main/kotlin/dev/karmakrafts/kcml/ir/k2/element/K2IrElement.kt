@@ -18,20 +18,24 @@ package dev.karmakrafts.kcml.ir.k2.element
 
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrElement
+import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationContainer
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrBody
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrExpressionBody
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
+import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.patchDeclarationParents
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import dev.karmakrafts.kcml.api.ir.IrParameterKind as KcmlIrParameterKind
 import dev.karmakrafts.kcml.api.ir.element.IrBody as KcmlIrBody
+import dev.karmakrafts.kcml.api.ir.element.IrCall as KcmlIrCall
 import dev.karmakrafts.kcml.api.ir.element.IrDeclaration as KcmlIrDeclaration
 import dev.karmakrafts.kcml.api.ir.element.IrElement as KcmlIrElement
 import dev.karmakrafts.kcml.api.ir.element.IrExpression as KcmlIrExpression
@@ -55,6 +59,12 @@ internal fun IrExpression.asKcmlIrExpression(builtIns: IrBuiltIns): KcmlIrExpres
     asKcmlIrElement(builtIns) as KcmlIrExpression
 
 internal fun IrBody.asKcmlIrBody(builtIns: IrBuiltIns): KcmlIrBody = asKcmlIrElement(builtIns) as KcmlIrBody
+
+internal fun IrAnnotationContainer.asKcmlIrAnnotations(builtIns: IrBuiltIns): List<KcmlIrCall> =
+    annotations.map { K2IrCall(it, builtIns) }
+
+internal fun IrDeclaration.qualifiedNameOrNull(): String? =
+    (this as? IrDeclarationWithName)?.fqNameWhenAvailable?.asString()
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 internal fun IrDeclarationContainer.asKcmlIrDeclarations(builtIns: IrBuiltIns): List<KcmlIrDeclaration> =
@@ -80,8 +90,7 @@ internal fun IrValueParameter.asKcmlIrParameterKind(): KcmlIrParameterKind = whe
 }
 
 internal open class K2IrElement<T : IrElement>(
-    internal val delegate: T,
-    protected val builtIns: IrBuiltIns
+    internal val delegate: T, protected val builtIns: IrBuiltIns
 ) : KcmlIrElement {
     override val startOffset: Int? get() = delegate.startOffset.takeIf { it >= 0 }
     override val endOffset: Int? get() = delegate.endOffset.takeIf { it >= 0 }

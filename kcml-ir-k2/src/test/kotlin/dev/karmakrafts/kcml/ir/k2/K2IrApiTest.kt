@@ -17,13 +17,38 @@
 package dev.karmakrafts.kcml.ir.k2
 
 import dev.karmakrafts.kcml.api.ir.IrApi
+import dev.karmakrafts.kcml.ir.k2.element.asK2IrType
+import dev.karmakrafts.kcml.ir.k2.element.withIr
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 
 @OptIn(ExperimentalCompilerApi::class)
 class K2IrApiTest {
+    @Test
+    fun builtinTypesWrapCompilerTypes() {
+        withIr("class Example") {
+            val types = IrApi.builtinTypes
+            val pairs = listOf(
+                builtIns.anyType to types.anyType,
+                builtIns.nothingType to types.nothingType,
+                builtIns.unitType to types.unitType,
+                builtIns.booleanType to types.booleanType,
+                builtIns.charType to types.charType,
+                builtIns.byteType to types.byteType,
+                builtIns.shortType to types.shortType,
+                builtIns.intType to types.intType,
+                builtIns.longType to types.longType,
+                builtIns.floatType to types.floatType,
+                builtIns.doubleType to types.doubleType,
+                builtIns.stringType to types.stringType
+            )
+            pairs.forEach { (expected, wrapped) -> assertSame(expected, wrapped.asK2IrType()) }
+        }
+    }
+
     @Test
     fun compilesAndRunsGeneratedAndRewrittenBodies() {
         compileIrFixture(

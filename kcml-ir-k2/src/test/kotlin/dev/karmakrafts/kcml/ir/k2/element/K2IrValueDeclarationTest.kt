@@ -29,7 +29,7 @@ class K2IrValueDeclarationTest {
         "fun sample(): Int { val local = 42; return local }"
     ) {
         val raw = assertIs<IrBlockBody>(function("sample").body).statements.filterIsInstance<IrVariable>().single()
-        val variable = raw.wrap<K2IrValueDeclaration<*>>()
+        val variable = raw.wrap<K2IrVariable>()
         val original = variable.type
 
         assertEquals("local", variable.name)

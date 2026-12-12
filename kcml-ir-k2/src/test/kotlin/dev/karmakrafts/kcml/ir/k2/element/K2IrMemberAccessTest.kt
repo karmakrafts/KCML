@@ -16,7 +16,8 @@
 
 package dev.karmakrafts.kcml.ir.k2.element
 
-import dev.karmakrafts.kcml.api.ir.IrBuiltinType
+import dev.karmakrafts.kcml.api.ir.IrApi
+import dev.karmakrafts.kcml.ir.k2.symbol.asK2IrSymbol
 import org.jetbrains.kotlin.ir.UNDEFINED_OFFSET
 import org.jetbrains.kotlin.ir.expressions.impl.IrFunctionReferenceImpl
 import kotlin.test.Test
@@ -39,7 +40,7 @@ class K2IrMemberAccessTest {
             val reference =
                 IrFunctionReferenceImpl(UNDEFINED_OFFSET, UNDEFINED_OFFSET, expressionType, target.symbol, 1)
             val wrapped = reference.wrap<K2IrMemberAccess<*>>()
-            val intType = factory.builtinType(IrBuiltinType.INT)
+            val intType = IrApi.builtinTypes.intType
             assertSame(target.symbol, wrapped.target.asK2IrSymbol())
             assertEquals(listOf(null), wrapped.typeArguments)
             assertFailsWith<IllegalArgumentException> { wrapped.typeArguments = emptyList() }

@@ -34,13 +34,13 @@ class K2IrPropertyTest {
         val stored = property("stored")
         val wrappedStored = stored.wrap<K2IrProperty>()
         assertEquals("stored", wrappedStored.name)
-        assertSame(assertNotNull(stored.getter), assertIs<K2IrFunction>(wrappedStored.getter).asK2IrElement())
-        assertSame(assertNotNull(stored.setter), assertIs<K2IrFunction>(wrappedStored.setter).asK2IrElement())
+        assertSame(assertNotNull(stored.getter), assertIs<K2IrFunction<*>>(wrappedStored.getter).asK2IrElement())
+        assertSame(assertNotNull(stored.setter), assertIs<K2IrFunction<*>>(wrappedStored.setter).asK2IrElement())
         assertSame(assertNotNull(stored.backingField), assertIs<K2IrField>(wrappedStored.backingField).asK2IrElement())
 
         val computed = property("computed")
         val wrappedComputed = computed.wrap<K2IrProperty>()
-        assertSame(assertNotNull(computed.getter), assertIs<K2IrFunction>(wrappedComputed.getter).asK2IrElement())
+        assertSame(assertNotNull(computed.getter), assertIs<K2IrFunction<*>>(wrappedComputed.getter).asK2IrElement())
         assertNull(wrappedComputed.setter)
         assertNull(wrappedComputed.backingField)
     }

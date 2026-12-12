@@ -16,7 +16,7 @@
 
 package dev.karmakrafts.kcml.ir.k2.element
 
-import dev.karmakrafts.kcml.api.ir.IrBuiltinType
+import dev.karmakrafts.kcml.api.ir.IrApi
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrReturn
 import kotlin.test.Test
@@ -25,18 +25,19 @@ import kotlin.test.assertIs
 
 class K2IrExpressionTest {
     @Test
-    fun exposesReturnTypeAndValueChildThroughExpressionFallback() {
+    fun exposesReturnTypeAndValueChild() {
         withIr("fun sample(): Int { return 17 }") {
             val body = assertIs<IrBlockBody>(function("sample").body)
             val expression = assertIs<IrReturn>(body.statements.single())
-            val wrapped = expression.wrap<K2IrExpression<*>>()
+            val wrapped = expression.wrap<K2IrReturn>()
             val value = expression.value.wrap<K2IrConstant>()
             val originalType = wrapped.type
             assertEquals(builtIns.nothingType, originalType.asK2IrType())
+            assertEquals(value, wrapped.value)
             assertEquals(listOf(value), wrapped.children)
 
             try {
-                wrapped.type = factory.builtinType(IrBuiltinType.UNIT)
+                wrapped.type = IrApi.builtinTypes.unitType
                 assertEquals(builtIns.unitType, expression.type)
                 assertEquals(listOf(value), wrapped.children)
             }

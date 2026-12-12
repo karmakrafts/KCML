@@ -16,6 +16,8 @@
 
 package dev.karmakrafts.kcml.ir.k2.element
 
+import dev.karmakrafts.kcml.ir.k2.symbol.asK2IrSymbol
+
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import kotlin.test.Test
 import kotlin.test.assertEquals

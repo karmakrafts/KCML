@@ -36,7 +36,7 @@ class K2IrBlockBodyTest {
             val body = assertIs<IrBlockBody>(function("sample").body)
             val wrapped = body.wrap<K2IrBlockBody>()
             val statements = listOf(
-                body.statements[0].wrap<K2IrValueDeclaration<*>>(), body.statements[1].wrap<K2IrExpression<*>>()
+                body.statements[0].wrap<K2IrVariable>(), body.statements[1].wrap<K2IrReturn>()
             )
             assertEquals(statements, wrapped.statements)
             assertEquals(statements, wrapped.children)
