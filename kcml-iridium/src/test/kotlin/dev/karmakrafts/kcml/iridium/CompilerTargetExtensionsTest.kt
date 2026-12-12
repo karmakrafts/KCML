@@ -20,6 +20,7 @@ import dev.karmakrafts.iridium.pipeline.CompilerTarget
 import dev.karmakrafts.kcml.api.target.JsCompileTarget
 import dev.karmakrafts.kcml.api.target.JvmCompileTarget
 import dev.karmakrafts.kcml.api.target.NativeCompileTarget
+import dev.karmakrafts.kcml.api.target.NativePlatform
 import dev.karmakrafts.kcml.api.target.WasmCompileTarget
 import org.jetbrains.kotlin.cli.create
 import org.jetbrains.kotlin.config.CompilerConfiguration
@@ -52,7 +53,7 @@ class CompilerTargetExtensionsTest {
         for ((name, konanTarget) in KonanTarget.predefinedTargets) {
             val config = CompilerConfiguration.create().apply { this.konanTarget = name }
             val target = assertIs<NativeCompileTarget>(CompilerTarget.NATIVE.createCompileTarget(config))
-            assertSame(konanTarget, target.konanTarget)
+            assertEquals(NativePlatform(konanTarget.name), target.platform)
             assertEquals(konanTarget.name, target.name)
         }
     }
@@ -62,9 +63,10 @@ class CompilerTargetExtensionsTest {
         val config = CompilerConfiguration.create()
         val target = assertIs<NativeCompileTarget>(CompilerTarget.NATIVE.createCompileTarget(config))
         config.konanTarget = "linux_x64"
-        assertSame(KonanTarget.LINUX_X64, target.konanTarget)
+        val platform = target.platform
+        assertEquals(NativePlatform("linux_x64"), platform)
         config.konanTarget = "linux_arm64"
-        assertSame(KonanTarget.LINUX_X64, target.konanTarget)
+        assertSame(platform, target.platform)
         assertEquals("linux_x64", target.name)
     }
 
@@ -75,7 +77,7 @@ class CompilerTargetExtensionsTest {
                 if (name != null) konanTarget = name
             }
             val target = assertIs<NativeCompileTarget>(CompilerTarget.NATIVE.createCompileTarget(config))
-            val error = assertFailsWith<IllegalArgumentException> { target.konanTarget }
+            val error = assertFailsWith<IllegalArgumentException> { target.platform }
             assertEquals("Could not find correct Konan target for KCML compile target", error.message)
             assertFailsWith<IllegalArgumentException> { target.name }
         }

@@ -21,6 +21,7 @@ import dev.karmakrafts.kcml.api.target.CompileTarget
 import dev.karmakrafts.kcml.api.target.JsCompileTarget
 import dev.karmakrafts.kcml.api.target.JvmCompileTarget
 import dev.karmakrafts.kcml.api.target.NativeCompileTarget
+import dev.karmakrafts.kcml.api.target.NativePlatform
 import dev.karmakrafts.kcml.api.target.WasmCompileTarget
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.konan.config.konanTarget
@@ -30,7 +31,7 @@ import org.jetbrains.kotlin.konan.target.KonanTarget
  * Creates the KCML target descriptor corresponding to this Iridium compiler target.
  *
  * JVM targets are always non-Android, and WebAssembly targets describe WASM/JS. Native targets
- * resolve their Konan target lazily from [config] when the target or its name is first accessed.
+ * resolve their predefined platform lazily from [config] when the platform or its name is first accessed.
  * Accessing an unrecognized Native target throws [IllegalArgumentException].
  *
  * @param config compiler configuration used to select the Native target.
@@ -43,12 +44,13 @@ public fun CompilerTarget.createCompileTarget(config: CompilerConfiguration): Co
     }
 
     CompilerTarget.NATIVE -> object : NativeCompileTarget {
-        override val konanTarget: KonanTarget by lazy {
-            requireNotNull(KonanTarget.predefinedTargets[config.konanTarget]) {
+        override val platform: NativePlatform by lazy {
+            val target = requireNotNull(KonanTarget.predefinedTargets[config.konanTarget]) {
                 "Could not find correct Konan target for KCML compile target"
             }
+            NativePlatform(target.name)
         }
-        override val name: String get() = konanTarget.name
+        override val name: String get() = platform.name
     }
 
     CompilerTarget.JS -> object : JsCompileTarget {

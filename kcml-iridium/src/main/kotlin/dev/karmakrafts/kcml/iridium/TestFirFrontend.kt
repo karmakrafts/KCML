@@ -35,9 +35,9 @@ import org.jetbrains.kotlin.fir.FirSession
  * @property config compiler configuration for the compilation.
  */
 public class TestFirFrontend( // @formatter:off
-    override val session: FirSession,
+    public val session: FirSession,
     private val compilerTarget: CompilerTarget,
-    override val config: CompilerConfiguration
+    public val config: CompilerConfiguration
 ) : FirFrontend { // @formatter:on
     /** Fixed plugin ID used by the Iridium test integration. */
     override val pluginId: String = "iridium"

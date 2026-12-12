@@ -19,6 +19,8 @@ package dev.karmakrafts.kcml.iridium
 import dev.karmakrafts.iridium.pipeline.CompilerPipelineBuilder
 import dev.karmakrafts.kcml.api.extension.FirExtension
 import dev.karmakrafts.kcml.api.extension.IrExtension
+import dev.karmakrafts.kcml.ir.k2.asKcmlIrModule
+import dev.karmakrafts.kcml.ir.k2.withKcmlIrApi
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 
@@ -34,8 +36,10 @@ public fun CompilerPipelineBuilder.kcmlIrExtension(extension: IrExtension) {
     config { // Hack to get the current compiler configuration instance
         val config = this
         irExtension { moduleFragment, pluginContext ->
-            val backend = TestIrBackend(pluginContext, moduleFragment, compilerTarget, config)
-            extension.process(moduleFragment, backend)
+            pluginContext.withKcmlIrApi {
+                val backend = TestIrBackend(compilerTarget, config)
+                extension.process(moduleFragment.asKcmlIrModule(pluginContext.irBuiltIns), backend)
+            }
         }
     }
 }
@@ -55,8 +59,7 @@ public fun CompilerPipelineBuilder.kcmlFirExtension(extension: FirExtension) {
             object : FirExtensionRegistrar() {
                 override fun ExtensionRegistrarContext.configurePlugin() {
                     +FirDeclarationGenerationExtension.Factory { session ->
-                        val frontend = TestFirFrontend(session, compilerTarget, config)
-                        FirExtensionTestAdapter(session, frontend, extension)
+                        FirExtensionTestAdapter(session, compilerTarget, config, extension)
                     }
                 }
             }

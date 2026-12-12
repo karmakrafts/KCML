@@ -49,6 +49,8 @@ kotlin {
 dependencies {
     api(projects.kcmlPluginApi)
     api(libs.iridium)
+    implementation(projects.kcmlFirK2)
+    implementation(projects.kcmlIrK2)
 
     testImplementation(libs.kotlin.test)
 }
@@ -64,7 +66,7 @@ publishing {
         url = "https://git.karmakrafts.dev/kk/kcml"
     )
     publications {
-        create<MavenPublication>("library") {
+        create<MavenPublication>("iridium") {
             from(components["kotlin"])
         }
     }
