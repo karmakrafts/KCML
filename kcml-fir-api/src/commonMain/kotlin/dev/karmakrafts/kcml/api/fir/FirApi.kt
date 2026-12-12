@@ -18,7 +18,7 @@ package dev.karmakrafts.kcml.api.fir
 
 import kotlin.concurrent.atomics.AtomicReference
 
-/** Access to a host's Frontend Intermediate Representation (FIR). Prefer a scoped instance in compiler callbacks. */
+/** Access to a host's Frontend Intermediate Representation (FIR). In K2, use the companion inside FIR callbacks. */
 public interface FirApi {
     /** Global entry point backed by the provider installed through [init]. */
     public companion object : FirApi {

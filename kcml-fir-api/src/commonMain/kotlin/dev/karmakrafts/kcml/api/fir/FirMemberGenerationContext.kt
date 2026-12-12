@@ -16,6 +16,8 @@
 
 package dev.karmakrafts.kcml.api.fir
 
+import dev.karmakrafts.kcml.api.fir.symbol.FirClassSymbol
+
 /**
  * Input for member generation and callable discovery.
  *
@@ -25,7 +27,7 @@ package dev.karmakrafts.kcml.api.fir
  *   Includes [FirCallableId.CONSTRUCTOR_NAME] if the scope contains constructors. `null` means no scope was supplied.
  */
 public data class FirMemberGenerationContext( // @formatter:off
-    public val owner: FirSymbol,
+    public val owner: FirClassSymbol,
     public val ownerId: FirClassId,
     public val declaredCallableNames: Set<String>?
 ) // @formatter:on

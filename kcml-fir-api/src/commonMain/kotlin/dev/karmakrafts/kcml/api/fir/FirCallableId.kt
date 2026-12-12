@@ -18,7 +18,7 @@ package dev.karmakrafts.kcml.api.fir
 
 /**
  * Identifies a top-level callable or member of a non-local class. Overloads share the same ID.
- * Local callables and members of local classes are outside this identifier's scope.
+ * Local callables and members of local classes are outside the scope of callable generation callbacks.
  *
  * @property packageName Dot-separated package name, or the empty string for the root package.
  * @property callableName Simple name of the callable, or [FirCallableId.CONSTRUCTOR_NAME] for a constructor.

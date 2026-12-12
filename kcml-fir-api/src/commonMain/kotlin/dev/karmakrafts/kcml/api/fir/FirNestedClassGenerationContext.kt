@@ -16,6 +16,8 @@
 
 package dev.karmakrafts.kcml.api.fir
 
+import dev.karmakrafts.kcml.api.fir.symbol.FirClassSymbol
+
 /**
  * Input for nested class generation and classifier discovery.
  *
@@ -25,5 +27,5 @@ package dev.karmakrafts.kcml.api.fir
  *   May include type aliases. `null` means no scope was supplied.
  */
 public data class FirNestedClassGenerationContext(
-    public val owner: FirSymbol, public val ownerId: FirClassId, public val declaredClassifierNames: Set<String>?
+    public val owner: FirClassSymbol, public val ownerId: FirClassId, public val declaredClassifierNames: Set<String>?
 )

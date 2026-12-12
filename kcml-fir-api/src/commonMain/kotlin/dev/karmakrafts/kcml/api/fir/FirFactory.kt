@@ -23,6 +23,8 @@ import dev.karmakrafts.kcml.api.fir.element.FirProperty
 import dev.karmakrafts.kcml.api.fir.element.FirType
 import dev.karmakrafts.kcml.api.fir.element.FirTypeParameterType
 import dev.karmakrafts.kcml.api.fir.element.FirTypeProjection
+import dev.karmakrafts.kcml.api.fir.symbol.FirClassSymbol
+import dev.karmakrafts.kcml.api.fir.symbol.FirTypeParameterSymbol
 
 /**
  * Creates FIR types and declarations for compiler extension callbacks. Use types and owner symbols from the
@@ -47,7 +49,7 @@ public interface FirFactory {
     ): FirType
 
     /** Creates a reference to an existing type parameter, identified by its declaration [symbol]. */
-    public fun createTypeParameterType(symbol: FirSymbol, nullable: Boolean = false): FirTypeParameterType
+    public fun createTypeParameterType(symbol: FirTypeParameterSymbol, nullable: Boolean = false): FirTypeParameterType
 
     /** Creates a top-level classifier. Use an empty [packageName] for the root package. */
     public fun createTopLevelClass(
@@ -60,7 +62,7 @@ public interface FirFactory {
 
     /** Creates a nested classifier for the supplied class [owner] symbol. */
     public fun createNestedClass(
-        owner: FirSymbol,
+        owner: FirClassSymbol,
         name: String,
         kind: FirClassKind = FirClassKind.CLASS,
         superTypes: List<FirType> = emptyList(),
@@ -68,7 +70,7 @@ public interface FirFactory {
     ): FirClass
 
     /** Creates the default-named companion of [owner], without attaching it to the owner tree. */
-    public fun createCompanionObject(owner: FirSymbol, superTypes: List<FirType> = emptyList()): FirClass
+    public fun createCompanionObject(owner: FirClassSymbol, superTypes: List<FirType> = emptyList()): FirClass
 
     /**
      * Creates a top-level function. Use an empty [packageName] for the root package.
@@ -89,7 +91,7 @@ public interface FirFactory {
      * [generateBodyStub] requests a throwing body for IR to replace; leave it off for abstract functions.
      */
     public fun createMemberFunction(
-        owner: FirSymbol,
+        owner: FirClassSymbol,
         name: String,
         returnType: FirType,
         parameters: List<FirParameter> = emptyList(),
@@ -120,7 +122,7 @@ public interface FirFactory {
      * [generateInitializerStub] requests a throwing initializer for IR to replace and requires a backing field.
      */
     public fun createMemberProperty(
-        owner: FirSymbol,
+        owner: FirClassSymbol,
         name: String,
         type: FirType,
         isVal: Boolean = true,
@@ -135,7 +137,7 @@ public interface FirFactory {
      * [delegateToNoArgSuperConstructor] requests a call to the superclass's no-argument constructor.
      */
     public fun createConstructor(
-        owner: FirSymbol,
+        owner: FirClassSymbol,
         parameters: List<FirParameter> = emptyList(),
         isPrimary: Boolean = false,
         delegateToNoArgSuperConstructor: Boolean = false,
