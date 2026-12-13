@@ -62,6 +62,7 @@ subprojects {
 
 dependencies {
     compileOnly(libs.kotlin.gradle.plugin)
+    implementation(libs.kotlinPoet)
     testImplementation(libs.kotlin.test)
 }
 

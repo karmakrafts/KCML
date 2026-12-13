@@ -17,6 +17,7 @@
 package dev.karmakrafts.kcml.gradle
 
 import dev.karmakrafts.kcml.gradle.util.BuildInfo
+import org.gradle.api.Project
 import org.gradle.api.provider.Provider
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerPluginSupportPlugin
@@ -25,6 +26,10 @@ import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
 
 @Suppress("UNUSED")
 internal open class KCMLGradleDevPlugin : KotlinCompilerPluginSupportPlugin {
+    override fun apply(target: Project) {
+        target.extensions.create("kcmlDev", KCMLDevExtension::class.java, target)
+    }
+
     override fun applyToCompilation(kotlinCompilation: KotlinCompilation<*>): Provider<List<SubpluginOption>> {
         return kotlinCompilation.project.provider { emptyList() }
     }

@@ -24,6 +24,7 @@ repositories {
 }
 
 dependencies {
+    compileOnly(libs.kotlin.gradle.plugin)
     implementation(libs.kotlinPoet)
 }
 

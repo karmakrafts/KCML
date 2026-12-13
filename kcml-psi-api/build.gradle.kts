@@ -19,25 +19,14 @@ import dev.karmakrafts.conventions.dokka.configureDokka
 import dev.karmakrafts.conventions.dokka.withJava
 import dev.karmakrafts.conventions.dokka.withKotlin
 import dev.karmakrafts.conventions.kotlin.defaultCompilerOptions
-import dev.karmakrafts.conventions.kotlin.withAndroidLibrary
-import dev.karmakrafts.conventions.kotlin.withBrowser
-import dev.karmakrafts.conventions.kotlin.withDefaultDeviceTests
-import dev.karmakrafts.conventions.kotlin.withDefaultHostTests
-import dev.karmakrafts.conventions.kotlin.withJvm
-import dev.karmakrafts.conventions.kotlin.withLinuxArm64StandaloneTests
-import dev.karmakrafts.conventions.kotlin.withNative
-import dev.karmakrafts.conventions.kotlin.withNodeJs
-import dev.karmakrafts.conventions.kotlin.withWasmWasi
-import dev.karmakrafts.conventions.kotlin.withWasmtime
-import dev.karmakrafts.conventions.kotlin.withWeb
 import dev.karmakrafts.conventions.setProjectInfo
 import dev.karmakrafts.kcml.gradle.GenerateBuiltinElementTypes
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import dev.karmakrafts.kcml.gradle.k2
+import dev.karmakrafts.kcml.gradle.komodo
 import org.jetbrains.kotlin.gradle.targets.jvm.tasks.KotlinJvmTest
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.android.library)
     alias(libs.plugins.dokka)
     id("dev.karmakrafts.kcml.buildtooling")
     signing
@@ -63,25 +52,8 @@ kotlin {
     explicitApi()
     defaultCompilerOptions()
     withSourcesJar()
-    withAndroidLibrary("$group.api.psi") {
-        withDefaultHostTests()
-        withDefaultDeviceTests()
-    }
-    withNative()
-    withLinuxArm64StandaloneTests()
-    withJvm()
-    withWeb {
-        compilerOptions {
-            target = "es2020"
-        }
-        useEsModules()
-        withBrowser()
-        withNodeJs()
-    }
-    withWasmWasi {
-        @OptIn(ExperimentalWasmDsl::class) //
-        withWasmtime()
-    }
+    k2()
+    komodo()
     applyDefaultHierarchyTemplate()
     sourceSets {
         commonMain {
