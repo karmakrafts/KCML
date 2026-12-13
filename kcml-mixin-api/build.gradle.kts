@@ -34,6 +34,7 @@ configureDokka {
     withJava()
     withKotlin()
     dependsOn(projects.kcmlMixinBridge)
+    dependsOn("https://asm.ow2.io/javadoc", "element-list")
 }
 
 java {
@@ -48,6 +49,8 @@ kotlin {
 
 dependencies {
     api(projects.kcmlMixinBridge)
+    api(libs.ow2.asm.core)
+    api(libs.ow2.asm.tree)
     testImplementation(libs.kotlin.test)
 }
 

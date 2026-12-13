@@ -33,6 +33,7 @@ configureJava(rootProject.libs.versions.java)
 configureDokka {
     withJava()
     withKotlin()
+    dependsOn("https://asm.ow2.io/javadoc", "element-list")
 }
 
 java {

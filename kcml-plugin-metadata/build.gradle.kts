@@ -18,6 +18,7 @@ import dev.karmakrafts.conventions.configureJava
 import dev.karmakrafts.conventions.dokka.configureDokka
 import dev.karmakrafts.conventions.dokka.withJava
 import dev.karmakrafts.conventions.dokka.withKotlin
+import dev.karmakrafts.conventions.dokka.withKotlinxSerialization
 import dev.karmakrafts.conventions.kotlin.defaultCompilerOptions
 import dev.karmakrafts.conventions.setProjectInfo
 import dev.karmakrafts.kcml.gradle.k2
@@ -38,6 +39,8 @@ configureJava(libs.versions.java)
 configureDokka {
     withJava()
     withKotlin()
+    withKotlinxSerialization()
+    dependsOn(projects.kcmlPluginMetadataApi)
 }
 
 kotlin {

@@ -36,6 +36,7 @@ configureJava(rootProject.libs.versions.java)
 configureDokka {
     withJava()
     withKotlin()
+    dependsOn(projects.kcmlPluginMetadataApi)
     dependsOn(projects.kcmlMixinApi)
     dependsOn(projects.kcmlPsiApi)
     dependsOn(projects.kcmlFirApi)
