@@ -52,10 +52,10 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
+                api(projects.kcmlPluginMetadataApi)
                 api(projects.kcmlPsiApi)
                 api(projects.kcmlFirApi)
                 api(projects.kcmlIrApi)
-                api(libs.semver)
             }
         }
         named("k2Main") {

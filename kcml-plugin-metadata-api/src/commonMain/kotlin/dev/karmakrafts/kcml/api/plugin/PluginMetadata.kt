@@ -18,16 +18,9 @@ package dev.karmakrafts.kcml.api.plugin
 
 import io.github.z4kn4fein.semver.Version
 
-/** Fallback semantic version used when plugin metadata omits a version. */
 @PublishedApi
 internal val defaultPluginVersion: Version = Version()
 
-/**
- * Describes a KCML compiler plugin discovered by a [PluginLoader].
- *
- * The loader uses this metadata to expose plugin identity, display information, compatibility, and
- * dependency ordering without requiring consumers to instantiate the plugin.
- */
 public interface PluginMetadata {
     /** Stable plugin identifier used by the loader and dependency declarations. */
     public val id: String

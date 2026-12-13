@@ -68,6 +68,9 @@ include("kcml-fir-k2")
 include("kcml-ir-api")
 include("kcml-ir-k2")
 
+include("kcml-plugin-metadata-api")
+include("kcml-plugin-metadata")
+
 include("kcml-hacks")
 include("kcml-plugin-api")
 include("kcml-plugin-loader")

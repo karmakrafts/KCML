@@ -58,17 +58,20 @@ dependencies {
     shadeApi(projects.kcmlPsiApi)
     shadeApi(projects.kcmlFirApi)
     shadeApi(projects.kcmlIrApi)
+
+    shadeImplementation(projects.kcmlPluginMetadata)
     shadeImplementation(projects.kcmlPsiK2)
     shadeImplementation(projects.kcmlFirK2)
     shadeImplementation(projects.kcmlIrK2)
     shadeImplementation(projects.kcmlHacks)
+    shadeImplementation(projects.kcmlTargetProtocol)
+
     shadeApi(libs.semver)
     shadeApi(libs.ow2.asm.core)
     shadeApi(libs.ow2.asm.commons)
     compileOnly(libs.kotlin.reflect)
     shadeImplementation(libs.kotlinx.serialization.core)
     shadeImplementation(libs.kotlinx.serialization.json)
-    shadeImplementation(projects.kcmlTargetProtocol)
     shadeImplementation(libs.kotlinGraphs)
 
     testImplementation(libs.kotlin.test)

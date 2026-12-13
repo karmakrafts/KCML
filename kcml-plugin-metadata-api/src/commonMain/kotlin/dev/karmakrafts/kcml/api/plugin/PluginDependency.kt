@@ -16,7 +16,6 @@
 
 package dev.karmakrafts.kcml.api.plugin
 
-import dev.karmakrafts.kcml.api.util.Order
 import io.github.z4kn4fein.semver.constraints.Constraint
 
 /**
@@ -33,7 +32,7 @@ public interface PluginDependency {
     public val required: Boolean
 
     /** Load order of the declaring plugin relative to this dependency. */
-    public val order: Order
+    public val order: PluginLoadOrder
 
     /** Optional version requirement used to validate the resolved dependency. */
     public val version: Constraint?

@@ -16,13 +16,11 @@
 
 package dev.karmakrafts.kcml.plugin
 
-import dev.karmakrafts.kcml.api.InternalKcmlApi
 import dev.karmakrafts.kcml.api.plugin.PluginAuthor
 import kotlinx.serialization.Serializable
 
-@InternalKcmlApi
 @Serializable
-data class SerializablePluginAuthor( // @formatter:off
+public data class SerializablePluginAuthor( // @formatter:off
     override val name: String,
     override val url: String?
 ) : PluginAuthor // @formatter:on

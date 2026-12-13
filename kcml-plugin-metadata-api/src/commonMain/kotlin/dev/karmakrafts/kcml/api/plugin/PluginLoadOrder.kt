@@ -14,15 +14,18 @@
  * limitations under the License.
  */
 
-package dev.karmakrafts.kcml.plugin
+package dev.karmakrafts.kcml.api.plugin
 
-import dev.karmakrafts.kcml.api.InternalKcmlApi
-import dev.karmakrafts.kcml.api.plugin.PluginIcon
-import kotlinx.serialization.Serializable
+/** Specifies a plugin's load order or an extension's execution order relative to a dependency. */
+public enum class PluginLoadOrder {
+    // @formatter:off
+    /** No ordering constraint. */
+    NONE,
 
-@InternalKcmlApi
-@Serializable
-data class SerializablePluginIcon( // @formatter:off
-    override val light: String? = null,
-    override val dark: String? = light
-) : PluginIcon // @formatter:on
+    /** Runs before the dependency. */
+    BEFORE,
+
+    /** Runs after the dependency. */
+    AFTER
+    // @formatter:on
+}
