@@ -19,21 +19,9 @@ import dev.karmakrafts.conventions.dokka.configureDokka
 import dev.karmakrafts.conventions.dokka.withJava
 import dev.karmakrafts.conventions.dokka.withKotlin
 import dev.karmakrafts.conventions.kotlin.defaultCompilerOptions
-import dev.karmakrafts.conventions.kotlin.withAndroidLibrary
-import dev.karmakrafts.conventions.kotlin.withBrowser
-import dev.karmakrafts.conventions.kotlin.withDefaultDeviceTests
-import dev.karmakrafts.conventions.kotlin.withDefaultHostTests
-import dev.karmakrafts.conventions.kotlin.withJvm
-import dev.karmakrafts.conventions.kotlin.withLinuxArm64StandaloneTests
-import dev.karmakrafts.conventions.kotlin.withNative
-import dev.karmakrafts.conventions.kotlin.withNodeJs
-import dev.karmakrafts.conventions.kotlin.withWasmWasi
-import dev.karmakrafts.conventions.kotlin.withWasmtime
-import dev.karmakrafts.conventions.kotlin.withWeb
 import dev.karmakrafts.conventions.setProjectInfo
 import dev.karmakrafts.kcml.gradle.k2
 import dev.karmakrafts.kcml.gradle.komodo
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.targets.jvm.tasks.KotlinJvmTest
 
 plugins {
@@ -48,7 +36,7 @@ configureJava(rootProject.libs.versions.java)
 configureDokka {
     withJava()
     withKotlin()
-    dependsOn(projects.kcmlMixinBridge)
+    dependsOn(projects.kcmlMixinApi)
     dependsOn(projects.kcmlPsiApi)
     dependsOn(projects.kcmlFirApi)
     dependsOn(projects.kcmlIrApi)
@@ -72,7 +60,6 @@ kotlin {
         }
         named("k2Main") {
             dependencies {
-                api(projects.kcmlMixinBridge)
                 api(projects.kcmlMixinApi)
                 api(libs.kotlin.compiler.embeddable)
                 api(libs.kotlin.native.compiler.embeddable)

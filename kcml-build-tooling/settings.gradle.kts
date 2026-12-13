@@ -16,7 +16,26 @@
 
 rootProject.name = "kcml-build-tooling"
 
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        google()
+        mavenCentral()
+        mavenLocal()
+        maven("https://central.sonatype.com/repository/maven-snapshots")
+        maven("https://redirector.kotlinlang.org/maven/bootstrap")
+    }
+}
+
 dependencyResolutionManagement {
+    @Suppress("UnstableApiUsage") //
+    repositories {
+        google()
+        mavenCentral()
+        mavenLocal()
+        maven("https://central.sonatype.com/repository/maven-snapshots")
+        maven("https://redirector.kotlinlang.org/maven/bootstrap")
+    }
     versionCatalogs {
         create("libs") {
             from(files("../gradle/libs.versions.toml"))

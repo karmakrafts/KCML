@@ -18,11 +18,6 @@ plugins {
     `kotlin-dsl`
 }
 
-repositories {
-    gradlePluginPortal()
-    mavenCentral()
-}
-
 dependencies {
     compileOnly(libs.kotlin.gradle.plugin)
     implementation(libs.kotlinPoet)

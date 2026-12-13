@@ -61,6 +61,8 @@ dependencies {
 
 tasks {
     val testAgentJar = register<Jar>("testAgentJar") {
+        group = "build"
+        description = "Build a temporary KCML agent JAR for testing"
         dependsOn(compileTestJava)
         archiveFileName = "kcml-agent.jar"
         destinationDirectory = layout.buildDirectory.dir("test-agent")
@@ -93,7 +95,8 @@ tasks {
         group = "build"
         description = "Generate the version file embedded in the finished plugin JAR"
         outputs.file(
-            layout.buildDirectory.asFile.get().toPath() / "generated" / "dev" / "karmakrafts" / "kcml" / "util" / "kcml.version"
+            layout.buildDirectory.asFile.get()
+                .toPath() / "generated" / "dev" / "karmakrafts" / "kcml" / "util" / "kcml.version"
         )
         inputs.property("version", version)
         doFirst {

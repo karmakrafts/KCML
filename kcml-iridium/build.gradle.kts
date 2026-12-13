@@ -51,7 +51,6 @@ dependencies {
     api(libs.iridium)
     implementation(projects.kcmlFirK2)
     implementation(projects.kcmlIrK2)
-
     testImplementation(libs.kotlin.test)
 }
 

@@ -53,6 +53,7 @@ configureDokka {
     withKotlin()
     withKotlinGradle()
     withGradle()
+    dependsOn(projects.kcmlGradleApi)
 }
 
 subprojects {
@@ -188,13 +189,13 @@ publishing {
                         val name = it.name()
                         name == "artifactId" || (name is groovy.namespace.QName && name.localPart == "artifactId")
                     }?.text()
-                    artifactId in setOf(
+                    artifactId in setOf( // @formatter:off
                         "kcml-agent-protocol",
                         "kcml-target-protocol",
                         "kcml-gradle-api",
                         "kcml-hacks",
                         "asm"
-                    )
+                    ) // @formatter:on
                 }?.forEach { dependenciesNode.remove(it) }
             }
         }

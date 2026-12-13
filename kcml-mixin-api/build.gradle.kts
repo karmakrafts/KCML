@@ -33,6 +33,7 @@ configureJava(rootProject.libs.versions.java)
 configureDokka {
     withJava()
     withKotlin()
+    dependsOn(projects.kcmlMixinBridge)
 }
 
 java {
@@ -46,6 +47,7 @@ kotlin {
 }
 
 dependencies {
+    api(projects.kcmlMixinBridge)
     testImplementation(libs.kotlin.test)
 }
 

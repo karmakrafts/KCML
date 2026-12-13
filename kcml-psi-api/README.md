@@ -1,6 +1,6 @@
 # KCML PSI API
 
-A minimal, freestanding PSI API which supports all KMP targets.  
+A minimal, freestanding PSI API. 
 
 ### Generated code
 
